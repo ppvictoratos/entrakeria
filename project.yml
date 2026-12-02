@@ -47,6 +47,7 @@ targets:
         CFBundleDisplayName: Entrakeria
         ITSAppUsesNonExemptEncryption: false
         NSHealthShareUsageDescription: Entrakeria reads your recorded workouts so you can add their stats to your log.
+        NSHealthUpdateUsageDescription: Entrakeria saves your workouts to Apple Health so they count toward your rings.
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
     entitlements:

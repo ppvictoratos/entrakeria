@@ -16,7 +16,7 @@ extension WeekStop {
     var healthActivities: [HKWorkoutActivityType] {
         switch id {
         case "nature": return [.hiking, .paddleSports, .walking]
-        case "machines", "upper", "lower": return [.traditionalStrengthTraining, .functionalStrengthTraining]
+        case "machines", "upper", "lower", "home": return [.traditionalStrengthTraining, .functionalStrengthTraining]
         default: return [healthActivity]
         }
     }

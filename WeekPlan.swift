@@ -13,6 +13,13 @@ struct Move: Identifiable {
 
     var id: String { name }
 
+    /// The same move under a different section header.
+    func under(_ section: String) -> Move {
+        var copy = self
+        copy.section = section
+        return copy
+    }
+
     /// The five-minute pre-workout warm-up, shared by the lifting buckets.
     static let warmUp: [Move] = [
         .init(name: "Hip circles", detail: "10 each way · Standing, no bending", symbol: "figure.flexibility", section: "Warm-up"),
@@ -43,8 +50,11 @@ struct WeekStop: Identifiable {
     /// The chips across the top of the home screen.
     static let all: [WeekStop] = [morningStretch, swim, machines, nature]
 
-    /// Gym buckets, placed from the Gym chip by long-press. Each is its own stop on a day.
-    static let buckets: [WeekStop] = [upper, lower, core]
+    /// The lift buckets, placed from the Lift chip. Each is its own stop on a day, once.
+    static let buckets: [WeekStop] = [upper, lower, core, home]
+
+    /// Every stop id that counts as lifting. "machines" is the old all-in-one Gym, kept so earlier logs still show.
+    static let liftIDs = ["machines", "upper", "lower", "core", "home"]
 
     static let goal = all.filter { !$0.isBonus }.count
 
@@ -53,9 +63,9 @@ struct WeekStop: Identifiable {
         return (all + buckets).first { $0.id == canonical }
     }
 
-    /// Stop ids whose logs count toward this chip. The full gym also counts its upper and lower buckets.
+    /// Stop ids whose logs count toward this chip. Lift also counts all of its buckets.
     var placementIDs: [String] {
-        id == "machines" ? ["machines", "upper", "lower"] : [id]
+        id == "machines" ? WeekStop.liftIDs : [id]
     }
 
     /// Move names in this stop, grouped under section headers in order.
@@ -80,6 +90,8 @@ struct WeekStop: Identifiable {
             .init(name: "Clamshells",     detail: "2 × 20 each side",                 symbol: "figure.strengthtraining.functional", sets: 2),
             .init(name: "Leg lifts",      detail: "2 × 10 each side · Lateral",       symbol: "figure.strengthtraining.functional", sets: 2),
             .init(name: "Figure-4 stretch", detail: "60 sec each side · On your back",  symbol: "figure.flexibility"),
+            .init(name: "Child's pose",   detail: "60 sec · Knees wide, breathe low", symbol: "figure.flexibility"),
+            .init(name: "Pigeon",         detail: "60 sec each side",                 symbol: "figure.flexibility"),
         ])
 
     static let swim = WeekStop(
@@ -97,25 +109,31 @@ struct WeekStop: Identifiable {
             .init(name: "Cool-down", detail: "5 min · Easy laps", symbol: "figure.pool.swim")
         ])
 
-    /// The whole gym: upper and lower. Core is its own bucket.
+    /// The Lift chip. Placing it opens the buckets; this full list only backs logs placed before they existed.
     static let machines = WeekStop(
-        id: "machines", name: "Gym", symbol: "dumbbell.fill", tagline: "Warm up · Glutes first · Neutral spine",
-        moves: Move.warmUp + upperMoves + lowerMoves)
+        id: "machines", name: "Lift", symbol: "dumbbell.fill", tagline: "Upper · Lower · Core · Home",
+        moves: Move.warmUp + upperMachines + homeUpper + lowerMachines + homeLower)
 
     static let upper = WeekStop(
         id: "upper", name: "Upper", symbol: "figure.strengthtraining.traditional",
-        tagline: "Pull · Press · Arms", allowsRepeats: true,
-        moves: Move.warmUp + upperMoves)
+        tagline: "Pull · Press · Arms",
+        moves: Move.warmUp + upperMachines)
 
     static let lower = WeekStop(
         id: "lower", name: "Lower", symbol: "figure.strengthtraining.functional",
-        tagline: "Glutes · Hinge · Legs", allowsRepeats: true,
-        moves: Move.warmUp + lowerMoves)
+        tagline: "Glutes · Hinge · Legs",
+        moves: Move.warmUp + lowerMachines)
+
+    /// What you do at home with the pull-up bar, bands, blocks and dumbbells.
+    static let home = WeekStop(
+        id: "home", name: "Home", symbol: "house.fill",
+        tagline: "Bar · Bands · Blocks · Bells",
+        moves: Move.warmUp + homeUpper.map { $0.under("Upper") } + homeLower.map { $0.under("Lower") })
 
     /// Bands, the 12 and 25 lb kettlebells, two 15 lb dumbbells, two yoga blocks and the pull-up bar.
     static let core = WeekStop(
         id: "core", name: "Core", symbol: "figure.core.training",
-        tagline: "Bands · Bar · Ends with the bag", allowsRepeats: true,
+        tagline: "Bands · Bar · Ends with the bag",
         moves: [
             .init(name: "Front plank",    detail: "3 × 30 sec · Long line, no sag",         symbol: "figure.core.training", sets: 3, section: "Core"),
             .init(name: "Side plank",     detail: "3 × 30 sec per side · McGill",           symbol: "figure.core.training", sets: 3, section: "Core"),
@@ -137,13 +155,14 @@ struct WeekStop: Identifiable {
         moves: [
             .init(name: "Hike", detail: "No pace to hit. Just go.", symbol: "figure.hiking"),
             .init(name: "Dog walk", detail: "Out with the dog · Around the block or a trail", symbol: "dog.fill"),
+            .init(name: "Golf", detail: "Walk it if you can · Easy swings, no forcing the turn", symbol: "figure.golf"),
             .init(name: "Paddle", detail: "As long as your back says yes · Sit tall, take stretch breaks",
                   symbol: "entrakeria.kayak")
         ])
 
     // MARK: - Gym buckets
 
-    private static let upperMoves: [Move] = [
+    private static let upperMachines: [Move] = [
         .init(name: "Lat pulldown", detail: "4 × 10", symbol: "figure.strengthtraining.traditional", sets: 4, weighted: true, section: "Machines"),
         .init(name: "Chest press", detail: "4 × 10", symbol: "figure.strengthtraining.traditional", sets: 4, weighted: true, section: "Machines"),
         .init(name: "Pec fly", detail: "3 × 12", symbol: "figure.strengthtraining.traditional", sets: 3, weighted: true, section: "Machines"),
@@ -151,21 +170,27 @@ struct WeekStop: Identifiable {
               symbol: "figure.strengthtraining.traditional", sets: 3, weighted: true, section: "Machines"),
         .init(name: "Incline overhead press", detail: "3 × 10 · Back on the pad, ribs down",
               symbol: "figure.strengthtraining.traditional", sets: 3, weighted: true, section: "Machines"),
-        .init(name: "Biceps curl machine", detail: "3 × 12 · Slow on the way down",
-              symbol: "figure.strengthtraining.traditional", sets: 3, weighted: true, section: "Machines"),
+        .init(name: "Barbell curl", detail: "3 × 10 · Slow on the way down",
+              symbol: "figure.strengthtraining.traditional", sets: 3, weighted: true, section: "Machines")
+    ]
+
+    private static let homeUpper: [Move] = [
         .init(name: "Chin-ups", detail: "4 × AMRAP · Stop 1–2 short of failure",
               symbol: "figure.climbing", sets: 4, section: "Home lift"),
         .init(name: "DB curl", detail: "3 × 10 · 15 lb DBs · Slow on the way down",
               symbol: "figure.strengthtraining.traditional", sets: 3, weighted: true, section: "Home lift")
     ]
 
-    private static let lowerMoves: [Move] = [
+    private static let lowerMachines: [Move] = [
         .init(name: "Hip abduction", detail: "3 × 12 · Push out from the glutes",
               symbol: "figure.strengthtraining.functional", sets: 3, weighted: true, section: "Machines"),
         .init(name: "Leg squat machine", detail: "3 × 10 · Hips and back stay on the pad",
               symbol: "figure.strengthtraining.functional", sets: 3, weighted: true, section: "Machines"),
         .init(name: "Hip adduction", detail: "3 × 12 · Slow and controlled",
-              symbol: "figure.strengthtraining.functional", sets: 3, weighted: true, section: "Machines"),
+              symbol: "figure.strengthtraining.functional", sets: 3, weighted: true, section: "Machines")
+    ]
+
+    private static let homeLower: [Move] = [
         .init(name: "Banded side walk", detail: "3 × 10 per side · Band above the knees",
               symbol: "figure.walk", sets: 3, section: "Home lift"),
         .init(name: "Block squeeze bridge", detail: "3 × 12 · Yoga block between knees, 2 sec squeeze",

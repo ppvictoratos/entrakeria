@@ -11,7 +11,7 @@ struct ContentView: View {
     @Query private var tetradSessions: [WorkoutSession]
     @State private var selectedDay = Week.calendar.startOfDay(for: .now)
     @State private var removing: StopLog?
-    @State private var showingGymBuckets = false
+    @State private var showingLift = false
     @State private var showingBack = false
     @State private var showingExtras = false
     @State private var showingTetrad = false
@@ -45,10 +45,10 @@ struct ContentView: View {
             .map { Week.calendar.startOfDay(for: $0.day) }).count
     }
 
-    /// Your week: gym 2, swim 1, outside 2. Morning is a daily start and the tetrad is as-needed, so neither counts here.
+    /// Your week: lift 2, swim 1, outside 2. Morning is a daily start and the tetrad is as-needed, so neither counts here.
     private var weekProgress: (done: Int, goal: Int) {
         let parts: [(done: Int, goal: Int)] = [
-            (min(startedDays(["machines", "upper", "lower"]), 2), 2),
+            (min(startedDays(WeekStop.liftIDs), 2), 2),
             (min(startedDays(["swim"]), 1), 1),
             (min(startedDays(["nature"]), 2), 2)
         ]
@@ -77,9 +77,7 @@ struct ContentView: View {
                             StopChip(stop: stop,
                                      isPlaced: logs(on: selectedDay).contains { stop.placementIDs.contains($0.stopID) },
                                      isDone: isDoneThisWeek(stop),
-                                     action: { toggle(stop) },
-                                     // Holding Gym asks which bucket to place: core, upper or lower.
-                                     onLongPress: stop.id == "machines" ? { showingGymBuckets = true } : nil)
+                                     action: { toggle(stop) })
                         }
                     }
 
@@ -104,6 +102,15 @@ struct ContentView: View {
             // Solid strip so cards don't scroll under the clock.
             .safeAreaInset(edge: .top, spacing: 0) {
                 Color.clear.frame(height: 0).background(EnkrateiaPalette.bg)
+            }
+        }
+        .overlay {
+            if showingLift {
+                LiftPicker(day: selectedDay,
+                           isPlaced: { bucket in logs(on: selectedDay).contains { $0.stopID == bucket.id } },
+                           tap: toggleBucket,
+                           close: { withAnimation(.easeOut(duration: 0.15)) { showingLift = false } })
+                    .transition(.opacity)
             }
         }
         .onAppear {
@@ -135,19 +142,27 @@ struct ContentView: View {
         .sheet(isPresented: $showingTetrad) {
             TetradView().presentationDragIndicator(.visible)
         }
-        .confirmationDialog("Add to \(selectedDay.formatted(.dateTime.weekday(.wide)))",
-                            isPresented: $showingGymBuckets,
-                            titleVisibility: .visible) {
-            Button("CORE") { add(WeekStop.core) }
-            Button("UPPER") { add(WeekStop.upper) }
-            Button("LOWER") { add(WeekStop.lower) }
-            Button("Cancel", role: .cancel) {}
+    }
+
+    /// One entry per stop per day, unless the stop allows repeats (two hikes, say).
+    private func add(_ stop: WeekStop) {
+        guard stop.allowsRepeats || !logs(on: selectedDay).contains(where: { $0.stopID == stop.id }) else { return }
+        context.insert(StopLog(day: selectedDay, stopID: stop.id))
+        save()
+    }
+
+    /// Tapping a bucket places it; tapping a placed one takes it off, asking first if sets are checked.
+    private func toggleBucket(_ bucket: WeekStop) {
+        if let placed = logs(on: selectedDay).first(where: { $0.stopID == bucket.id }) {
+            delete(placed)
+        } else {
+            add(bucket)
         }
     }
 
-    private func add(_ stop: WeekStop) {
-        context.insert(StopLog(day: selectedDay, stopID: stop.id))
-        save()
+    /// Takes an entry off the day. Anything with checked sets asks first.
+    private func delete(_ log: StopLog) {
+        if log.isStarted { removing = log } else { remove(log) }
     }
 
     private var tally: some View {
@@ -171,7 +186,7 @@ struct ContentView: View {
                     StopSection(
                         stop: stop,
                         log: log,
-                        onDelete: stop.allowsRepeats ? { remove(log) } : nil
+                        onDelete: { delete(log) }
                     ) { save() }
                 }
             }
@@ -203,15 +218,15 @@ struct ContentView: View {
     }
 
     private func toggle(_ stop: WeekStop) {
-        if stop.allowsRepeats {
+        if stop.id == "machines" {
+            withAnimation(.easeOut(duration: 0.15)) { showingLift = true }
+        } else if stop.allowsRepeats {
             // Nature supports multiple entries per day — always add.
-            context.insert(StopLog(day: selectedDay, stopID: stop.id))
-            save()
+            add(stop)
         } else if let placed = logs(on: selectedDay).first(where: { $0.stopID == stop.id }) {
-            if placed.isStarted { removing = placed } else { remove(placed) }
+            delete(placed)
         } else {
-            context.insert(StopLog(day: selectedDay, stopID: stop.id))
-            save()
+            add(stop)
         }
     }
 
@@ -313,22 +328,15 @@ private struct StopChip: View {
     let isPlaced: Bool
     let isDone: Bool
     let action: () -> Void
-    var onLongPress: (() -> Void)? = nil
 
     private var tint: Color { isPlaced || isDone ? EnkrateiaPalette.gold : EnkrateiaPalette.bronze }
 
     var body: some View {
-        let tappable = chip
-            .contentShape(Rectangle())
-            .onTapGesture(perform: action)
-        Group {
-            if let onLongPress {
-                tappable.onLongPressGesture(minimumDuration: 0.45, perform: onLongPress)
-            } else {
-                tappable
-            }
-        }
+        chip
+        .contentShape(Rectangle())
+        .onTapGesture(perform: action)
         .accessibilityElement(children: .ignore)
+        .accessibilityIdentifier("chip-\(stop.id)")
         .accessibilityLabel(stop.name)
         .accessibilityAddTraits(.isButton)
         .accessibilityValue(isDone ? "Done this week" : isPlaced ? "On this day" : "")
@@ -564,6 +572,74 @@ private struct StopSection: View {
             } catch {
                 importMessage = "Couldn't read from Apple Health."
             }
+        }
+    }
+}
+
+/// The Lift chip's buckets, on a layer over the home screen in the app's own look.
+private struct LiftPicker: View {
+    let day: Date
+    let isPlaced: (WeekStop) -> Bool
+    let tap: (WeekStop) -> Void
+    let close: () -> Void
+
+    private let columns = [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)]
+
+    var body: some View {
+        ZStack {
+            Color.black.opacity(0.55)
+                .ignoresSafeArea()
+                .onTapGesture(perform: close)
+                .accessibilityHidden(true)
+
+            VStack(spacing: 16) {
+                Text("LIFT · \(day.formatted(.dateTime.weekday(.wide)).uppercased())")
+                    .font(.system(size: 12, weight: .semibold))
+                    .kerning(2)
+                    .foregroundStyle(EnkrateiaPalette.gold)
+
+                LazyVGrid(columns: columns, spacing: 10) {
+                    ForEach(WeekStop.buckets) { bucket in
+                        let placed = isPlaced(bucket)
+                        Button { tap(bucket) } label: {
+                            VStack(spacing: 8) {
+                                StopIcon(symbol: placed ? "checkmark" : bucket.symbol, size: 24)
+                                    .frame(height: 28)
+                                Text(bucket.name.uppercased())
+                                    .font(.system(size: 11, weight: .semibold))
+                                    .kerning(1.5)
+                            }
+                            .foregroundStyle(placed ? EnkrateiaPalette.gold : EnkrateiaPalette.bronze)
+                            .frame(maxWidth: .infinity, minHeight: 84)
+                            .background(RoundedRectangle(cornerRadius: 8)
+                                .fill(placed ? EnkrateiaPalette.clay.opacity(0.18) : .clear))
+                            .overlay(RoundedRectangle(cornerRadius: 8)
+                                .stroke(placed ? EnkrateiaPalette.gold : EnkrateiaPalette.line,
+                                        lineWidth: placed ? 1.5 : 1))
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("lift-\(bucket.id)")
+                        .accessibilityLabel(bucket.name)
+                        .accessibilityValue(placed ? "On this day" : "")
+                    }
+                }
+
+                Button(action: close) {
+                    Text("DONE")
+                        .font(.system(size: 12, weight: .bold))
+                        .kerning(2)
+                        .foregroundStyle(EnkrateiaPalette.bronze)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 12)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("lift-done")
+            }
+            .padding(18)
+            .background(RoundedRectangle(cornerRadius: 12).fill(EnkrateiaPalette.bg))
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(EnkrateiaPalette.line, lineWidth: 1))
+            .padding(.horizontal, 32)
         }
     }
 }
