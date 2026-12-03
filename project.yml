@@ -11,6 +11,8 @@ configFiles:
 settings:
   base:
     SWIFT_VERSION: "5.10"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "202612021"
 
 targets:
   Entrakeria:
@@ -45,6 +47,8 @@ targets:
       properties:
         UILaunchScreen: {}
         CFBundleDisplayName: Entrakeria
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         ITSAppUsesNonExemptEncryption: false
         NSHealthShareUsageDescription: Entrakeria reads your recorded workouts so you can add their stats to your log.
         NSHealthUpdateUsageDescription: Entrakeria saves your workouts to Apple Health so they count toward your rings.
@@ -78,6 +82,8 @@ targets:
       path: Watch/Info.plist
       properties:
         CFBundleDisplayName: Entrakeria
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         ITSAppUsesNonExemptEncryption: false
         WKApplication: true
         WKCompanionAppBundleIdentifier: com.portokali.Entrakeria
@@ -110,6 +116,8 @@ targets:
       path: Widget/Info.plist
       properties:
         CFBundleDisplayName: Entrakeria
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     entitlements:
