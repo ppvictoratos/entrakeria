@@ -37,7 +37,7 @@ import WidgetKit
         guard let container,
               let stopID = message["stopID"] as? String,
               let moveName = message["moveName"] as? String,
-              let count = message["count"] as? Int else { return }
+              message["count"] != nil || message["weight"] != nil else { return }
         let context = container.mainContext
         let start = Week.calendar.startOfDay(for: .now)
         let end = Week.calendar.date(byAdding: .day, value: 1, to: start) ?? start
@@ -48,7 +48,18 @@ import WidgetKit
             context.insert(fresh)
             return fresh
         }()
-        log.setCounts[moveName] = max(0, count)
+        if let count = message["count"] as? Int { log.setCounts[moveName] = max(0, count) }
+        if let weight = message["weight"] as? Double {
+            log.weights[moveName] = weight
+            // Same as the phone's own weight field: today's number, and the default for next time.
+            let configs = (try? context.fetch(FetchDescriptor<MoveConfig>())) ?? []
+            let config = MoveConfig.find(stopID, moveName, in: configs) ?? {
+                let fresh = MoveConfig(stopID: stopID, moveName: moveName)
+                context.insert(fresh)
+                return fresh
+            }()
+            config.weight = weight
+        }
         try? context.save()
         WidgetCenter.shared.reloadTimelines(ofKind: SharedStore.widgetKind)
         push()

@@ -38,7 +38,23 @@ import WatchConnectivity
             snap.stops.append(.init(stopID: stopID, setCounts: [move: count], weights: [:], notes: ""))
         }
         store(snap)
-        let message: [String: Any] = ["stopID": stopID, "moveName": move, "count": count]
+        send(["stopID": stopID, "moveName": move, "count": count])
+    }
+
+    /// Today's load for a move, and the default for next time. The phone applies it like its own weight field.
+    func setWeight(stopID: String, move: String, weight: Double) {
+        var snap = today ?? WatchSnapshot(day: Week.calendar.startOfDay(for: .now), stops: [], sets: [:], weights: [:])
+        if let i = snap.stops.firstIndex(where: { $0.stopID == stopID }) {
+            snap.stops[i].weights[move] = weight
+        } else {
+            snap.stops.append(.init(stopID: stopID, setCounts: [:], weights: [move: weight], notes: ""))
+        }
+        snap.weights[WatchSnapshot.key(stopID, move)] = weight
+        store(snap)
+        send(["stopID": stopID, "moveName": move, "weight": weight])
+    }
+
+    private func send(_ message: [String: Any]) {
         let session = WCSession.default
         if session.isReachable {
             session.sendMessage(message, replyHandler: nil) { _ in session.transferUserInfo(message) }
