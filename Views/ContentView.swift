@@ -38,6 +38,11 @@ struct ContentView: View {
         }
     }
 
+    /// At least one tetrad exercise was logged that day. Empty sessions don't count: the app opens one on launch.
+    private func tetradStarted(on day: Date) -> Bool {
+        tetradSessions.contains { Week.calendar.isDate($0.date, inSameDayAs: day) && !$0.logs.isEmpty }
+    }
+
     /// Days this week with a started log under any of these stops.
     private func startedDays(_ stopIDs: [String]) -> Int {
         Set(weekLogs.filter { stopIDs.contains($0.stopID) && $0.isStarted }
@@ -74,7 +79,8 @@ struct ContentView: View {
                     HStack(spacing: 6) {
                         ForEach(WeekStop.all) { stop in
                             StopChip(stop: stop,
-                                     isPlaced: logs(on: selectedDay).contains { stop.placementIDs.contains($0.stopID) },
+                                     isPlaced: logs(on: selectedDay).contains { stop.placementIDs.contains($0.stopID) }
+                                         || (stop.id == "machines" && tetradStarted(on: selectedDay)),
                                      isDone: isDoneThisWeek(stop),
                                      action: { toggle(stop) })
                         }
@@ -82,14 +88,7 @@ struct ContentView: View {
 
                     dayContent
 
-                    HStack(spacing: 14) {
-                        smallLink("ADDITIONAL WORKOUTS") { showingExtras = true }
-                        Image(systemName: "diamond.fill")
-                            .font(.system(size: 6))
-                            .foregroundStyle(EnkrateiaPalette.clay)
-                            .accessibilityHidden(true)
-                        smallLink("TETRAD") { showingTetrad = true }
-                    }
+                    smallLink("ADDITIONAL WORKOUTS") { showingExtras = true }
 
                     MeanderBand().frame(height: 18).padding(.bottom, 8)
                 }
@@ -104,7 +103,10 @@ struct ContentView: View {
         .overlay {
             if let chip = pickerChip {
                 StopPicker(chip: chip, day: selectedDay,
-                           isPlaced: { bucket in logs(on: selectedDay).contains { $0.stopID == bucket.id } },
+                           isPlaced: { bucket in
+                               bucket.isProgram ? tetradStarted(on: selectedDay)
+                                                : logs(on: selectedDay).contains { $0.stopID == bucket.id }
+                           },
                            tap: toggleBucket,
                            close: { withAnimation(.easeOut(duration: 0.15)) { pickerChip = nil } })
                     .transition(.opacity)
@@ -147,7 +149,10 @@ struct ContentView: View {
 
     /// Tapping a bucket places it; tapping a placed one takes it off, asking first if sets are checked.
     private func toggleBucket(_ bucket: WeekStop) {
-        if let placed = logs(on: selectedDay).first(where: { $0.stopID == bucket.id }) {
+        if bucket.isProgram {
+            withAnimation(.easeOut(duration: 0.15)) { pickerChip = nil }
+            showingTetrad = true
+        } else if let placed = logs(on: selectedDay).first(where: { $0.stopID == bucket.id }) {
             delete(placed)
         } else {
             add(bucket)

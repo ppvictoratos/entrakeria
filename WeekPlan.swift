@@ -43,6 +43,8 @@ struct WeekStop: Identifiable {
     var allowsRepeats = false
     /// True for stops that take a place name, a rating and the dog.
     var isOutdoors = false
+    /// True for a tile that opens its own screen (the tetrad) instead of placing a list of moves on the day.
+    var isProgram = false
     let moves: [Move]
 
     /// Stop ids from earlier layouts, so old logs still land somewhere.
@@ -54,7 +56,7 @@ struct WeekStop: Identifiable {
     static let all: [WeekStop] = [morningStretch, swim, machines, nature]
 
     /// The buckets under the Lift and Outside chips. Each is its own stop on a day, once.
-    static let liftBuckets: [WeekStop] = [upper, lower, core, home]
+    static let liftBuckets: [WeekStop] = [upper, lower, home, tetrad]
     static let outsideBuckets: [WeekStop] = [hike, dogWalk, golf, paddle]
     static let buckets: [WeekStop] = liftBuckets + outsideBuckets
 
@@ -67,8 +69,9 @@ struct WeekStop: Identifiable {
         }
     }
 
-    /// Every stop id that counts as lifting. "machines" is the old all-in-one Gym, kept so earlier logs still show.
-    static var liftIDs: [String] { ["machines"] + liftBuckets.map(\.id) }
+    /// Every stop id that counts as lifting. "machines" is the old all-in-one Gym and "core" is a retired bucket;
+    /// both are kept so earlier logs still show.
+    static var liftIDs: [String] { ["machines"] + liftBuckets.map(\.id) + ["core"] }
 
     /// Every stop id that counts as outside. "nature" is the old all-in-one Outside, kept so earlier logs still show.
     static var outsideIDs: [String] { ["nature"] + outsideBuckets.map(\.id) }
@@ -77,12 +80,12 @@ struct WeekStop: Identifiable {
 
     static func named(_ id: String) -> WeekStop? {
         let canonical = legacyIDs[id] ?? id
-        return (all + buckets).first { $0.id == canonical }
+        return (all + buckets + [core]).first { $0.id == canonical }
     }
 
     /// Stop ids whose logs count toward this chip. Lift and Outside also count their buckets.
     var placementIDs: [String] {
-        children.isEmpty ? [id] : [id] + children.map(\.id)
+        children.isEmpty ? [id] : [id] + children.map(\.id) + (id == "machines" ? ["core"] : [])
     }
 
     /// Move names in this stop, grouped under section headers in order.
@@ -147,6 +150,12 @@ struct WeekStop: Identifiable {
         tagline: "Bar · Bands · Blocks · Bells",
         moves: Move.warmUp + homeUpper.map { $0.under("Upper") } + homeLower.map { $0.under("Lower") })
 
+    /// The four-day tetrad, with its own diamond screen. It places nothing on the day, so it has no moves here.
+    static let tetrad = WeekStop(
+        id: "tetrad", name: "Tetrad", symbol: "diamond", tagline: "Four days · Kettlebell first",
+        isProgram: true, moves: [])
+
+    /// No longer offered in Lift; kept so logs placed before it was retired still show.
     /// Bands, the 12 and 25 lb kettlebells, two 15 lb dumbbells, two yoga blocks and the pull-up bar.
     static let core = WeekStop(
         id: "core", name: "Core", symbol: "figure.core.training",

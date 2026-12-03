@@ -54,7 +54,7 @@ struct WatchBucketsView: View {
     @Environment(PhoneMirror.self) private var phone
 
     var body: some View {
-        List(chip.children) { bucket in
+        List(chip.children.filter { !$0.isProgram }) { bucket in
             let started = phone.stop(bucket.id)?.isStarted ?? false
             NavigationLink(value: bucket.id) {
                 HStack(spacing: 10) {
