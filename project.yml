@@ -23,7 +23,10 @@ schemes:
       config: Debug
     test:
       config: Debug
+      commandLineArguments:
+        "-uitesting": true
       targets:
+        - EntrakeriaTests
         - EntrakeriaUITests
     archive:
       config: Release
@@ -156,5 +159,19 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.portokali.Entrakeria.uitests
+        TARGETED_DEVICE_FAMILY: "1"
+        GENERATE_INFOPLIST_FILE: YES
+
+  EntrakeriaTests:
+    type: bundle.unit-test
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - UnitTests
+    dependencies:
+      - target: Entrakeria
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.portokali.Entrakeria.unittests
         TARGETED_DEVICE_FAMILY: "1"
         GENERATE_INFOPLIST_FILE: YES
