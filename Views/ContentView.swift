@@ -687,7 +687,7 @@ private struct MoveCard: View {
                 .disabled(locked)
 
             if move.weighted {
-                WeightField(weight: weight, setWeight: setWeight)
+                WeightField(label: move.weightLabel, weight: weight, setWeight: setWeight)
                     .disabled(locked)
             }
         }
@@ -730,6 +730,7 @@ private struct SetPills: View {
 
 /// The load you're on, in pounds. Blank means you haven't picked one yet.
 private struct WeightField: View {
+    let label: String
     let weight: Double?
     let setWeight: (Double?) -> Void
 
@@ -743,7 +744,7 @@ private struct WeightField: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Text("WEIGHT")
+            Text(label)
                 .font(.system(size: 10, weight: .medium))
                 .kerning(2)
                 .foregroundStyle(EnkrateiaPalette.bronze)

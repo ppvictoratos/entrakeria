@@ -11,6 +11,9 @@ struct Move: Identifiable {
     /// Header the move sits under on a long stop; empty for short ones.
     var section = ""
 
+    /// A machine's field holds the heaviest stack you'll use; everything else is just the load.
+    var weightLabel: String { section == "Machines" ? "MAX WEIGHT" : "WEIGHT" }
+
     var id: String { name }
 
     /// The same move under a different section header.
@@ -171,7 +174,7 @@ struct WeekStop: Identifiable {
         .init(name: "Incline overhead press", detail: "3 × 10 · Back on the pad, ribs down",
               symbol: "figure.strengthtraining.traditional", sets: 3, weighted: true, section: "Machines"),
         .init(name: "Barbell curl", detail: "3 × 10 · Slow on the way down",
-              symbol: "figure.strengthtraining.traditional", sets: 3, weighted: true, section: "Machines")
+              symbol: "figure.strengthtraining.traditional", sets: 3, weighted: true, section: "Free weights")
     ]
 
     private static let homeUpper: [Move] = [
