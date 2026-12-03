@@ -6,7 +6,10 @@ extension WeekStop {
     var healthActivity: HKWorkoutActivityType {
         switch id {
         case "swim": return .swimming
-        case "nature": return .hiking
+        case "nature", "hiking": return .hiking
+        case "dogwalk": return .walking
+        case "golf": return .golf
+        case "paddling": return .paddleSports
         case "morning", "core": return .coreTraining
         default: return .traditionalStrengthTraining
         }

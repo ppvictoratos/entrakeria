@@ -53,11 +53,25 @@ struct WeekStop: Identifiable {
     /// The chips across the top of the home screen.
     static let all: [WeekStop] = [morningStretch, swim, machines, nature]
 
-    /// The lift buckets, placed from the Lift chip. Each is its own stop on a day, once.
-    static let buckets: [WeekStop] = [upper, lower, core, home]
+    /// The buckets under the Lift and Outside chips. Each is its own stop on a day, once.
+    static let liftBuckets: [WeekStop] = [upper, lower, core, home]
+    static let outsideBuckets: [WeekStop] = [hike, dogWalk, golf, paddle]
+    static let buckets: [WeekStop] = liftBuckets + outsideBuckets
+
+    /// The stops a chip opens into; empty for a chip that is itself the stop.
+    var children: [WeekStop] {
+        switch id {
+        case "machines": return WeekStop.liftBuckets
+        case "nature": return WeekStop.outsideBuckets
+        default: return []
+        }
+    }
 
     /// Every stop id that counts as lifting. "machines" is the old all-in-one Gym, kept so earlier logs still show.
-    static let liftIDs = ["machines", "upper", "lower", "core", "home"]
+    static var liftIDs: [String] { ["machines"] + liftBuckets.map(\.id) }
+
+    /// Every stop id that counts as outside. "nature" is the old all-in-one Outside, kept so earlier logs still show.
+    static var outsideIDs: [String] { ["nature"] + outsideBuckets.map(\.id) }
 
     static let goal = all.filter { !$0.isBonus }.count
 
@@ -66,9 +80,9 @@ struct WeekStop: Identifiable {
         return (all + buckets).first { $0.id == canonical }
     }
 
-    /// Stop ids whose logs count toward this chip. Lift also counts all of its buckets.
+    /// Stop ids whose logs count toward this chip. Lift and Outside also count their buckets.
     var placementIDs: [String] {
-        id == "machines" ? WeekStop.liftIDs : [id]
+        children.isEmpty ? [id] : [id] + children.map(\.id)
     }
 
     /// Move names in this stop, grouped under section headers in order.
@@ -152,15 +166,40 @@ struct WeekStop: Identifiable {
             .init(name: "Speed bag",      detail: "30 sec · Boxing ritual, end of session", symbol: "figure.boxing", section: "Finisher")
         ])
 
+    /// The Outside chip. Placing it opens the four below; this list only backs logs placed before they existed.
     static let nature = WeekStop(
-        id: "nature", name: "Outside", symbol: "figure.hiking", tagline: "Good for the mind",
+        id: "nature", name: "Outside", symbol: "figure.hiking", tagline: "Hike · Dog walk · Golf · Paddle",
         allowsRepeats: true, isOutdoors: true,
+        moves: hike.moves + dogWalk.moves + golf.moves + paddle.moves)
+
+    static let hike = WeekStop(
+        id: "hiking", name: "Hike", symbol: "figure.hiking", tagline: "Good for the mind", isOutdoors: true,
         moves: [
-            .init(name: "Hike", detail: "No pace to hit. Just go.", symbol: "figure.hiking"),
-            .init(name: "Dog walk", detail: "Out with the dog · Around the block or a trail", symbol: "dog.fill"),
-            .init(name: "Golf", detail: "Walk it if you can · Easy swings, no forcing the turn", symbol: "figure.golf"),
-            .init(name: "Paddle", detail: "As long as your back says yes · Sit tall, take stretch breaks",
-                  symbol: "entrakeria.kayak")
+            .init(name: "Hike",
+                  detail: "“It is a disgrace to grow old without ever seeing the beauty and strength of which your body is capable.” — Socrates",
+                  symbol: "figure.hiking")
+        ])
+
+    static let dogWalk = WeekStop(
+        id: "dogwalk", name: "Dog walk", symbol: "dog.fill", tagline: "Around the block or a trail", isOutdoors: true,
+        moves: [
+            .init(name: "Dog walk",
+                  detail: "“We love wisdom without growing soft.” — Pericles",
+                  symbol: "dog.fill")
+        ])
+
+    static let golf = WeekStop(
+        id: "golf", name: "Golf", symbol: "figure.golf", tagline: "Walk it if you can · Easy swings", isOutdoors: true,
+        moves: [
+            .init(name: "Golf",
+                  detail: "“Life must be lived as play.” — Plato",
+                  symbol: "figure.golf")
+        ])
+
+    static let paddle = WeekStop(
+        id: "paddling", name: "Paddle", symbol: "entrakeria.kayak", tagline: "As long as your back says yes", isOutdoors: true,
+        moves: [
+            .init(name: "Paddle", detail: "Sit tall, take it easy", symbol: "entrakeria.kayak")
         ])
 
     // MARK: - Gym buckets

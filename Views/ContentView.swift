@@ -11,7 +11,7 @@ struct ContentView: View {
     @Query private var tetradSessions: [WorkoutSession]
     @State private var selectedDay = Week.calendar.startOfDay(for: .now)
     @State private var removing: StopLog?
-    @State private var showingLift = false
+    @State private var pickerChip: WeekStop?
     @State private var showingBack = false
     @State private var showingExtras = false
     @State private var showingTetrad = false
@@ -50,7 +50,7 @@ struct ContentView: View {
         let parts: [(done: Int, goal: Int)] = [
             (min(startedDays(WeekStop.liftIDs), 2), 2),
             (min(startedDays(["swim"]), 1), 1),
-            (min(startedDays(["nature"]), 2), 2)
+            (min(startedDays(WeekStop.outsideIDs), 2), 2)
         ]
         return (parts.reduce(0) { $0 + $1.done }, parts.reduce(0) { $0 + $1.goal })
     }
@@ -105,11 +105,11 @@ struct ContentView: View {
             }
         }
         .overlay {
-            if showingLift {
-                LiftPicker(day: selectedDay,
+            if let chip = pickerChip {
+                StopPicker(chip: chip, day: selectedDay,
                            isPlaced: { bucket in logs(on: selectedDay).contains { $0.stopID == bucket.id } },
                            tap: toggleBucket,
-                           close: { withAnimation(.easeOut(duration: 0.15)) { showingLift = false } })
+                           close: { withAnimation(.easeOut(duration: 0.15)) { pickerChip = nil } })
                     .transition(.opacity)
             }
         }
@@ -218,11 +218,8 @@ struct ContentView: View {
     }
 
     private func toggle(_ stop: WeekStop) {
-        if stop.id == "machines" {
-            withAnimation(.easeOut(duration: 0.15)) { showingLift = true }
-        } else if stop.allowsRepeats {
-            // Nature supports multiple entries per day — always add.
-            add(stop)
+        if !stop.children.isEmpty {
+            withAnimation(.easeOut(duration: 0.15)) { pickerChip = stop }
         } else if let placed = logs(on: selectedDay).first(where: { $0.stopID == stop.id }) {
             delete(placed)
         } else {
@@ -370,6 +367,7 @@ private struct StopSection: View {
     @Environment(\.modelContext) private var context
     @Query private var configs: [MoveConfig]
     @State private var placeDraft = ""
+    @State private var placeMatches: [TopoMap.PlaceMatch] = []
     @State private var importMessage: String?
     @State private var isImporting = false
     @State private var configuring = false
@@ -507,8 +505,16 @@ private struct StopSection: View {
             .padding(.vertical, 10)
             .overlay(RoundedRectangle(cornerRadius: 8).stroke(EnkrateiaPalette.line, lineWidth: 1))
 
+            if placeMatches.count > 1 {
+                placeChooser
+            } else if placeMatches.count == 1 {
+                Text("Only one match. Add the town, like “Blue Hills, Milton MA”, if this isn't the place.")
+                    .font(.system(size: 11).italic())
+                    .foregroundStyle(EnkrateiaPalette.bronze)
+            }
+
             if let name = log.placeName, let lat = log.latitude, let lon = log.longitude {
-                TopoMapView(place: name, latitude: lat, longitude: lon)
+                TopoMapView(place: name, detail: log.placeDetail, latitude: lat, longitude: lon)
             }
         }
     }
@@ -540,19 +546,69 @@ private struct StopSection: View {
         }
     }
 
+    /// Other places the search offered, so a wrong first guess is one tap to fix.
+    private var placeChooser: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("NOT THE RIGHT ONE?")
+                .font(.system(size: 9, weight: .medium))
+                .kerning(2)
+                .foregroundStyle(EnkrateiaPalette.bronze)
+                .padding(.bottom, 6)
+            Text("Still wrong? Add the town and search again, like “Blue Hills Reservation, Milton MA”.")
+                .font(.system(size: 11).italic())
+                .foregroundStyle(EnkrateiaPalette.bronze)
+                .padding(.bottom, 4)
+            ForEach(placeMatches) { match in
+                let chosen = match.latitude == log.latitude && match.longitude == log.longitude
+                Button { apply(match) } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: chosen ? "diamond.fill" : "diamond")
+                            .font(.system(size: 7))
+                            .foregroundStyle(chosen ? EnkrateiaPalette.gold : EnkrateiaPalette.bronze)
+                        Text(match.name)
+                            .font(.system(size: 13, weight: chosen ? .semibold : .regular))
+                            .foregroundStyle(chosen ? EnkrateiaPalette.gold : EnkrateiaPalette.parchment)
+                        Spacer(minLength: 4)
+                        Text(match.detail)
+                            .font(.system(size: 11))
+                            .foregroundStyle(EnkrateiaPalette.bronze)
+                    }
+                    .padding(.vertical, 9)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .overlay(RoundedRectangle(cornerRadius: 8).stroke(EnkrateiaPalette.line, lineWidth: 1))
+    }
+
+    private func apply(_ match: TopoMap.PlaceMatch) {
+        log.placeName = match.name
+        log.placeDetail = match.detail
+        log.latitude = match.latitude
+        log.longitude = match.longitude
+        placeDraft = match.name
+        onChange()
+    }
+
+    /// Searches the name, shows the best match on the map at once, and keeps the others to pick from.
     private func findPlace() {
         let place = placeDraft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !place.isEmpty else { return }
-        log.placeName = place
         Task {
-            if let found = try? await TopoMap.coordinate(for: place) {
-                log.latitude = found.latitude
-                log.longitude = found.longitude
+            let found = await TopoMap.matches(for: place)
+            placeMatches = found
+            if let best = found.first {
+                apply(best)
             } else {
+                log.placeName = place
+                log.placeDetail = nil
                 log.latitude = nil
                 log.longitude = nil
+                onChange()
             }
-            onChange()
         }
     }
 
@@ -576,8 +632,9 @@ private struct StopSection: View {
     }
 }
 
-/// The Lift chip's buckets, on a layer over the home screen in the app's own look.
-private struct LiftPicker: View {
+/// A chip's buckets (Lift, Outside), on a layer over the home screen in the app's own look.
+private struct StopPicker: View {
+    let chip: WeekStop
     let day: Date
     let isPlaced: (WeekStop) -> Bool
     let tap: (WeekStop) -> Void
@@ -593,13 +650,13 @@ private struct LiftPicker: View {
                 .accessibilityHidden(true)
 
             VStack(spacing: 16) {
-                Text("LIFT · \(day.formatted(.dateTime.weekday(.wide)).uppercased())")
+                Text("\(chip.name.uppercased()) · \(day.formatted(.dateTime.weekday(.wide)).uppercased())")
                     .font(.system(size: 12, weight: .semibold))
                     .kerning(2)
                     .foregroundStyle(EnkrateiaPalette.gold)
 
                 LazyVGrid(columns: columns, spacing: 10) {
-                    ForEach(WeekStop.buckets) { bucket in
+                    ForEach(chip.children) { bucket in
                         let placed = isPlaced(bucket)
                         Button { tap(bucket) } label: {
                             VStack(spacing: 8) {
@@ -619,7 +676,7 @@ private struct LiftPicker: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                        .accessibilityIdentifier("lift-\(bucket.id)")
+                        .accessibilityIdentifier("pick-\(bucket.id)")
                         .accessibilityLabel(bucket.name)
                         .accessibilityValue(placed ? "On this day" : "")
                     }
@@ -634,7 +691,7 @@ private struct LiftPicker: View {
                         .padding(.vertical, 12)
                 }
                 .buttonStyle(.plain)
-                .accessibilityIdentifier("lift-done")
+                .accessibilityIdentifier("pick-done")
             }
             .padding(18)
             .background(RoundedRectangle(cornerRadius: 12).fill(EnkrateiaPalette.bg))

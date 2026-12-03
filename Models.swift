@@ -103,6 +103,8 @@ let defaultTetrad: [[Exercise]] = [
     var setCounts: [String: Int]
     var notes: String = ""
     var placeName: String?
+    /// The town and state the place search matched, so the map says what it found.
+    var placeDetail: String?
     var latitude: Double?
     var longitude: Double?
     var rating: Int = 0
