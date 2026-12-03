@@ -17,7 +17,15 @@ enum SharedStore {
         return base.appendingPathComponent("Entrakeria.store")
     }
 
+    /// UI tests launch with this flag and get a fresh in-memory store, so every test starts on a blank week.
+    static var isUITesting: Bool { ProcessInfo.processInfo.arguments.contains("-uitesting") }
+
     static func container() -> ModelContainer {
+        if isUITesting {
+            let memory = ModelConfiguration(isStoredInMemoryOnly: true)
+            do { return try ModelContainer(for: Schema(models), configurations: memory) }
+            catch { fatalError("Couldn't open the test store: \(error)") }
+        }
         adoptDefaultStoreIfNeeded()
         let config = ModelConfiguration(url: url)
         do {

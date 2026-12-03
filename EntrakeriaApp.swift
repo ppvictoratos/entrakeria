@@ -16,7 +16,7 @@ struct EntrakeriaApp: App {
         // return to the foreground is the simplest way to pick those sets up.
         .onChange(of: scenePhase) { old, phase in
             guard phase == .active else { return }
-            if old == .background { container = SharedStore.container() }
+            if old == .background && !SharedStore.isUITesting { container = SharedStore.container() }
             WatchSync.shared.container = container
             WatchSync.shared.push()
         }

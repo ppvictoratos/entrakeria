@@ -375,6 +375,7 @@ private struct StopSection: View {
                     .font(.system(size: 12, weight: .semibold))
                     .kerning(2)
                     .foregroundStyle(EnkrateiaPalette.gold)
+                    .accessibilityIdentifier("stop-\(stop.id)")
                 Spacer()
                 Text(stop.tagline)
                     .font(.system(size: 11).italic())
@@ -399,6 +400,8 @@ private struct StopSection: View {
                     }
                     .buttonStyle(.plain)
                     .padding(.leading, 8)
+                    .accessibilityIdentifier("remove-\(stop.id)")
+                    .accessibilityLabel("Remove \(stop.name)")
                 }
             }
             ForEach(stop.sections, id: \.title) { section in

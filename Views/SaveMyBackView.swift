@@ -71,6 +71,7 @@ struct SaveMyBackSection: View {
                 .stroke(done ? EnkrateiaPalette.gold : EnkrateiaPalette.line, lineWidth: 1))
         }
         .buttonStyle(.plain)
+        .accessibilityIdentifier("back-\(item.id)")
         .accessibilityValue(done ? "Done today" : "")
     }
 

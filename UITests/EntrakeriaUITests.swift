@@ -1,0 +1,140 @@
+import XCTest
+
+/// Fast, focused checks: one behavior each, each on a fresh app.
+final class EntrakeriaUITests: UITestCase {
+
+    // MARK: - Lift
+
+    func testLiftOffersUpperLowerHomeAndTetradButNotCore() {
+        tap("chip-machines")
+        for tile in ["upper", "lower", "home", "tetrad"] {
+            XCTAssertTrue(element("pick-\(tile)").waitForExistence(timeout: 5), "Missing \(tile) tile")
+        }
+        XCTAssertFalse(element("pick-core").exists, "Core was retired from Lift")
+    }
+
+    func testTappingABucketPlacesItOnceAndTappingAgainTakesItOff() {
+        place("machines", "upper")
+        XCTAssertEqual(count("stop-upper"), 1)
+
+        // The picker toggles; it never stacks a second copy of the same bucket.
+        place("machines")
+        XCTAssertEqual(count("stop-upper"), 1, "Opening the picker must not add another entry")
+
+        tap("chip-machines")
+        tap("pick-upper")
+        tap("pick-done")
+        XCTAssertEqual(count("stop-upper"), 0, "Tapping a placed, unstarted bucket takes it off")
+    }
+
+    func testUpperAndHomeShareADayAsSeparateEntries() {
+        place("machines", "upper", "home")
+        XCTAssertEqual(count("stop-upper"), 1)
+        XCTAssertEqual(count("stop-home"), 1)
+    }
+
+    func testRemovingAStartedBucketAsksFirst() {
+        place("machines", "upper")
+        // Warm-up is one set, so one tap starts the session.
+        let pill = app.buttons["Hip circles, set 1 of 1"]
+        XCTAssertTrue(pill.waitForExistence(timeout: 5))
+        pill.tap()
+
+        tap("remove-upper")
+        let clear = app.buttons["Clear"]
+        XCTAssertTrue(clear.waitForExistence(timeout: 5), "A started session should ask before it goes")
+        XCTAssertEqual(count("stop-upper"), 1, "Nothing is removed until it is confirmed")
+
+        clear.tap()
+        waitUntilGone("stop-upper")
+    }
+
+    func testRemovingAnUntouchedBucketNeedsNoConfirmation() {
+        place("machines", "home")
+        tap("remove-home")
+        XCTAssertFalse(app.buttons["Clear"].exists)
+        XCTAssertEqual(count("stop-home"), 0)
+    }
+
+    func testTappingTheLastFilledPillStepsBack() {
+        place("machines", "upper")
+        let pill = app.buttons["Hip circles, set 1 of 1"]
+        XCTAssertTrue(pill.waitForExistence(timeout: 5))
+        XCTAssertEqual(pill.value as? String, "Not done")
+        pill.tap()
+        XCTAssertEqual(pill.value as? String, "Done")
+        pill.tap()
+        XCTAssertEqual(pill.value as? String, "Not done", "A mistap should be one tap to undo")
+    }
+
+    func testMachinesSayMaxWeightAndFreeWeightsJustSayWeight() {
+        place("machines", "upper")
+        scroll(to: app.staticTexts["MAX WEIGHT"].firstMatch)
+        XCTAssertTrue(app.staticTexts["MAX WEIGHT"].firstMatch.exists)
+
+        scroll(to: app.staticTexts["FREE WEIGHTS"].firstMatch)
+        XCTAssertTrue(app.staticTexts["Barbell curl"].exists)
+        XCTAssertTrue(app.staticTexts["WEIGHT"].firstMatch.exists, "The barbell curl is not a machine")
+    }
+
+    // MARK: - Tetrad
+
+    func testTetradTileOpensTheDiamondScreen() {
+        tap("chip-machines")
+        tap("pick-tetrad")
+        XCTAssertTrue(app.staticTexts["DAY 1 OF 30"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["KB THRUSTERS"].exists, "Day 1 starts with the kettlebell thrusters")
+    }
+
+    /// The app opens an empty tetrad session on launch. That must not read as "you lifted today".
+    func testAnEmptyTetradSessionDoesNotLightTheLiftChip() {
+        XCTAssertNotEqual(element("chip-machines").value as? String, "On this day")
+
+        tap("chip-machines")
+        tap("pick-tetrad")
+        XCTAssertTrue(app.staticTexts["DAY 1 OF 30"].waitForExistence(timeout: 5))
+        app.swipeDown(velocity: .fast)
+
+        XCTAssertTrue(element("chip-machines").waitForExistence(timeout: 5))
+        XCTAssertNotEqual(element("chip-machines").value as? String, "On this day")
+    }
+
+    // MARK: - Outside
+
+    func testOutsideOffersHikeDogWalkGolfAndPaddle() {
+        tap("chip-nature")
+        for tile in ["hiking", "dogwalk", "golf", "paddling"] {
+            XCTAssertTrue(element("pick-\(tile)").waitForExistence(timeout: 5), "Missing \(tile) tile")
+        }
+    }
+
+    func testPaddleKeepsItsOwnShortNote() {
+        place("nature", "paddling")
+        XCTAssertEqual(count("stop-paddling"), 1)
+        XCTAssertTrue(app.staticTexts["Sit tall, take it easy"].waitForExistence(timeout: 5))
+    }
+
+    func testHikeShowsAShortQuote() {
+        place("nature", "hiking")
+        let quote = app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'Socrates'")).firstMatch
+        XCTAssertTrue(quote.waitForExistence(timeout: 5))
+        XCTAssertLessThan(quote.label.count, 80, "Quotes should stay short")
+    }
+
+    // MARK: - Save My Back
+
+    func testSaveMyBackLivesInAdditionalWorkoutsNotAtTheBottomOfHome() {
+        XCTAssertFalse(app.staticTexts["SAVE MY BACK"].exists)
+        XCTAssertFalse(app.buttons["SAVE MY BACK"].exists)
+
+        let link = app.buttons["ADDITIONAL WORKOUTS"]
+        scroll(to: link)
+        link.tap()
+        XCTAssertTrue(app.staticTexts["SAVE MY BACK"].waitForExistence(timeout: 5))
+
+        let walk = element("back-walk")
+        XCTAssertTrue(walk.waitForExistence(timeout: 5))
+        walk.tap()
+        XCTAssertEqual(walk.value as? String, "Done today")
+    }
+}

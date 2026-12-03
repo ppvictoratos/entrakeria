@@ -14,6 +14,20 @@ settings:
     MARKETING_VERSION: "1.0"
     CURRENT_PROJECT_VERSION: "202612022"
 
+schemes:
+  Entrakeria:
+    build:
+      targets:
+        Entrakeria: all
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - EntrakeriaUITests
+    archive:
+      config: Release
+
 targets:
   Entrakeria:
     type: application
@@ -130,3 +144,17 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.portokali.Entrakeria.widget
         TARGETED_DEVICE_FAMILY: "1"
         SKIP_INSTALL: YES
+
+  EntrakeriaUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - UITests
+    dependencies:
+      - target: Entrakeria
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.portokali.Entrakeria.uitests
+        TARGETED_DEVICE_FAMILY: "1"
+        GENERATE_INFOPLIST_FILE: YES
