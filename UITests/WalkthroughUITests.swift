@@ -4,6 +4,9 @@ import XCTest
 /// passes, every screen opens and the main actions work. Runs on the in-memory store, so it
 /// is safe to point at any build.
 ///
+/// Watching the vapor dissipate: run it slowly with the Simulator panel open and see the app used from a
+/// blank week back to a blank week.
+///
 /// To watch it, run slowly on a visible simulator:
 ///   TEST_RUNNER_SLOW=1 xcodebuild test ... -only-testing:EntrakeriaUITests/WalkthroughUITests
 final class WalkthroughUITests: UITestCase {

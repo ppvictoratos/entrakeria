@@ -44,6 +44,23 @@ in Xcode (Report navigator) to see them.
 
 After editing `project.yml`, run `xcodegen generate`.
 
+## Watching the vapor dissipate
+
+The walkthrough is a smoke test, and the best way to run it is slowly, with the Simulator panel open.
+You watch the app get used from a blank week to a blank week: smoke goes in, the vapor clears, and
+when it passes nothing is left on screen but "Blank day."
+
+Why it is worth doing as a ritual:
+- **It catches what assertions can't see:** a truncated label, a cramped layout, a transition that feels
+  wrong. A human watching for three minutes spots things no `XCTAssert` was written for.
+- **It is a release rehearsal.** Run it after a batch of UI changes and before cutting a TestFlight build
+  (the one live-network step also confirms the place search still works).
+- **It is safe.** The in-memory launch mode means a passing run leaves no trace, on the simulator or in
+  your real data.
+
+Make it a habit: change the UI, run the fast suite, then watch the vapor dissipate before building for
+a device.
+
 ## Gaps
 
 - **No unit tests.** `TetradGeometry`, `WeekPlan`, `WatchSnapshot` and the pure parts of `SessionManager`
