@@ -1,8 +1,8 @@
 import SwiftData
 import SwiftUI
 
-/// The short reset for a sore back. Checks clear themselves each day.
-struct SaveMyBackView: View {
+/// The short reset for a sore back, a section of Additional Workouts. Checks clear themselves each day.
+struct SaveMyBackSection: View {
     @Environment(\.modelContext) private var context
     @Query private var checks: [BackCheck]
 
@@ -11,35 +11,30 @@ struct SaveMyBackView: View {
     }
 
     var body: some View {
-        ZStack {
-            EnkrateiaPalette.bg.ignoresSafeArea()
-
-            ScrollView {
-                VStack(alignment: .leading, spacing: 24) {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("SAVE MY BACK")
-                            .font(.system(size: 15, weight: .semibold, design: .serif))
-                            .kerning(4)
-                            .foregroundStyle(EnkrateiaPalette.gold)
-                        Text("Do what today calls for. All of it is optional.")
-                            .font(.system(size: 12).italic())
-                            .foregroundStyle(EnkrateiaPalette.bronze)
-                    }
-
-                    group("MOVE", SaveMyBack.move)
-                    group("REST", SaveMyBack.rest)
-
-                    Text("Sciatica shooting down the leg: stop that movement. Saddle numbness or bladder/bowel changes: ER, not the gym.")
-                        .font(.system(size: 12))
-                        .foregroundStyle(EnkrateiaPalette.clay)
-                        .padding(14)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .overlay(RoundedRectangle(cornerRadius: 8).stroke(EnkrateiaPalette.clay, lineWidth: 1))
-                }
-                .padding(.horizontal, 24)
-                .padding(.vertical, 32)
+        VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("SAVE MY BACK")
+                    .font(.system(size: 11, weight: .semibold))
+                    .kerning(2)
+                    .foregroundStyle(EnkrateiaPalette.clay)
+                Text("Do what today calls for. All of it is optional.")
+                    .font(.system(size: 12).italic())
+                    .foregroundStyle(EnkrateiaPalette.bronze)
             }
+
+            group("MOVE", SaveMyBack.move)
+            group("REST", SaveMyBack.rest)
+
+            Text("Sciatica shooting down the leg: stop that movement. Saddle numbness or bladder/bowel changes: ER, not the gym.")
+                .font(.system(size: 12))
+                .foregroundStyle(EnkrateiaPalette.clay)
+                .padding(14)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .overlay(RoundedRectangle(cornerRadius: 8).stroke(EnkrateiaPalette.clay, lineWidth: 1))
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(16)
+        .overlay(RoundedRectangle(cornerRadius: 8).stroke(EnkrateiaPalette.clay, lineWidth: 1))
     }
 
     private func group(_ title: String, _ items: [BackItem]) -> some View {

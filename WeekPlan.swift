@@ -176,7 +176,7 @@ struct WeekStop: Identifiable {
         id: "hiking", name: "Hike", symbol: "figure.hiking", tagline: "Good for the mind", isOutdoors: true,
         moves: [
             .init(name: "Hike",
-                  detail: "“It is a disgrace to grow old without ever seeing the beauty and strength of which your body is capable.” — Socrates",
+                  detail: "“Never grow old without seeing what your body can do.” — Socrates",
                   symbol: "figure.hiking")
         ])
 

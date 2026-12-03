@@ -19,6 +19,8 @@ struct AdditionalWorkoutsView: View {
                             .foregroundStyle(EnkrateiaPalette.bronze)
                     }
 
+                    SaveMyBackSection()
+
                     ForEach(rehabSections) { section in
                         SectionBlock(section: section)
                     }

@@ -12,7 +12,6 @@ struct ContentView: View {
     @State private var selectedDay = Week.calendar.startOfDay(for: .now)
     @State private var removing: StopLog?
     @State private var pickerChip: WeekStop?
-    @State private var showingBack = false
     @State private var showingExtras = false
     @State private var showingTetrad = false
 
@@ -92,8 +91,6 @@ struct ContentView: View {
                         smallLink("TETRAD") { showingTetrad = true }
                     }
 
-                    saveMyBackButton
-
                     MeanderBand().frame(height: 18).padding(.bottom, 8)
                 }
                 .padding(.horizontal, 16)
@@ -132,9 +129,6 @@ struct ContentView: View {
             Button("Clear", role: .destructive) {
                 if let removing { remove(removing) }
             }
-        }
-        .sheet(isPresented: $showingBack) {
-            SaveMyBackView().presentationDragIndicator(.visible)
         }
         .sheet(isPresented: $showingExtras) {
             AdditionalWorkoutsView().presentationDragIndicator(.visible)
@@ -191,19 +185,6 @@ struct ContentView: View {
                 }
             }
         }
-    }
-
-    private var saveMyBackButton: some View {
-        Button { showingBack = true } label: {
-            Label("SAVE MY BACK", systemImage: "cross.case")
-                .font(.system(size: 13, weight: .bold))
-                .kerning(2)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 14)
-                .foregroundStyle(EnkrateiaPalette.clay)
-                .overlay(RoundedRectangle(cornerRadius: 8).stroke(EnkrateiaPalette.clay, lineWidth: 1))
-        }
-        .buttonStyle(.plain)
     }
 
     private func smallLink(_ title: String, action: @escaping () -> Void) -> some View {
