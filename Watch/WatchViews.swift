@@ -194,12 +194,23 @@ struct WatchMoveView: View {
                             .overlay(Capsule().stroke(i < done ? EnkrateiaPalette.gold : EnkrateiaPalette.bronze, lineWidth: 1))
                             .frame(maxWidth: .infinity)
                             .frame(height: 28)
+                            // An empty pill is filled with clear, which takes no taps without a shape of its own.
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("\(move.name), set \(i + 1) of \(sets)")
                     .accessibilityValue(i < done ? "Done" : "Not done")
                 }
             }
+
+            // One big target for wet or sweaty fingers; the pills are for corrections.
+            Button { setDone(done) } label: {
+                Text(done >= sets ? "ALL \(sets) DONE" : "LOG SET \(done + 1) OF \(sets)")
+                    .font(.headline)
+                    .foregroundStyle(done >= sets ? EnkrateiaPalette.bronze : EnkrateiaPalette.gold)
+                    .frame(maxWidth: .infinity)
+            }
+            .disabled(done >= sets)
 
             if move.weighted { weightRow }
 
