@@ -48,8 +48,10 @@ targets:
       - SharedStore.swift
       - WatchSnapshot.swift
       - WatchSync.swift
+      - ExerciseAnimation.swift
       - EntrakeriaApp.swift
       - Views
+      - Animations
       - Assets.xcassets
       - PrivacyInfo.xcprivacy
     dependencies:

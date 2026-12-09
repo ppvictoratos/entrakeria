@@ -694,6 +694,8 @@ private struct MoveCard: View {
     let setWeight: (Double?) -> Void
     let setSets: (Int) -> Void
 
+    @State private var showingDemo = false
+
     private var finished: Bool { move.isFinished(counts, sets: sets) }
 
     var body: some View {
@@ -704,9 +706,23 @@ private struct MoveCard: View {
                     .frame(width: 40)
 
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(move.name)
-                        .font(.system(size: 15, weight: .medium))
-                        .foregroundStyle(EnkrateiaPalette.parchment)
+                    HStack(spacing: 6) {
+                        Text(move.name)
+                            .font(.system(size: 15, weight: .medium))
+                            .foregroundStyle(EnkrateiaPalette.parchment)
+                        if move.demo != nil {
+                            Button { showingDemo = true } label: {
+                                Image(systemName: "play.circle")
+                                    .font(.system(size: 16, weight: .light))
+                                    .foregroundStyle(EnkrateiaPalette.gold)
+                                    .frame(width: 32, height: 32)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("See the form for \(move.name)")
+                            .accessibilityIdentifier("demo-\(move.name)")
+                        }
+                    }
                     Text(move.detail)
                         .font(.system(size: 12))
                         .foregroundStyle(EnkrateiaPalette.bronze)
@@ -733,6 +749,11 @@ private struct MoveCard: View {
         .padding(12)
         .overlay(RoundedRectangle(cornerRadius: 8)
             .stroke(finished ? EnkrateiaPalette.bronze : EnkrateiaPalette.line, lineWidth: 1))
+        .sheet(isPresented: $showingDemo) {
+            if let demo = move.demo {
+                ExerciseDemoView(name: move.name, animationID: demo).presentationDragIndicator(.visible)
+            }
+        }
     }
 }
 

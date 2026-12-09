@@ -75,6 +75,7 @@ a device.
 
 ## Gaps
 
+- **Exercise animations are checked as data and playback, not pixel by pixel;** the screenshot test is for a person to review.
 - **No tests for the terrain contours.** `TopoMap`'s marching-squares code is private; making the grid
   step testable on a hand-built elevation grid would be the way in.
 - **Watch app, widget and HealthKit import have no automated tests.** Each needs a paired simulator,

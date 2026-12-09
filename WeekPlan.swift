@@ -22,6 +22,9 @@ struct Move: Identifiable {
     /// set is two pills, and Clamshells with two sets is four.
     var sided = false
 
+    /// The id of a figure animation for this move, if there is one (see `ExerciseAnimation`).
+    var demo: String? = nil
+
     /// Where a side's checked sets are kept in a log: "Pigeon|L" and "Pigeon|R". A move with no sides keeps
     /// its count under its plain name.
     func key(_ side: Side? = nil) -> String { side.map { "\(name)|\($0.rawValue)" } ?? name }
@@ -282,7 +285,8 @@ struct WeekStop: Identifiable {
     /// No machine needed: the PT's single-leg RDL, then simple bodyweight work.
     private static let lowerFree: [Move] = [
         .init(name: "Single-leg RDL", detail: "3 × 8 per leg · One dumbbell · Hips back, flat back",
-              symbol: "figure.strengthtraining.functional", sets: 3, weighted: true, section: "Free weights", sided: true),
+              symbol: "figure.strengthtraining.functional", sets: 3, weighted: true, section: "Free weights", sided: true,
+              demo: "single-leg-rdl"),
         .init(name: "Box squat", detail: "3 × 10 · Sit back to a bench, tap, stand",
               symbol: "figure.strengthtraining.functional", sets: 3, section: "Bodyweight"),
         .init(name: "Step-up", detail: "3 × 10 per leg · Low step, press through the heel",

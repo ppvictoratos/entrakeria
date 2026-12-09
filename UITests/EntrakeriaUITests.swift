@@ -129,6 +129,50 @@ final class EntrakeriaUITests: UITestCase {
         XCTAssertEqual(element("week-tally").label, "2 / 4 THIS WEEK")
     }
 
+    // MARK: - Form demonstrations
+
+    func testSeeTheFormShowsTheFigureAndItsCues() {
+        place("machines", "lower")
+        let button = element("demo-Single-leg RDL")
+        scroll(to: button, maxSwipes: 14)
+        button.tap()
+
+        XCTAssertTrue(element("figure").waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["SINGLE-LEG RDL"].exists)
+        XCTAssertTrue(app.staticTexts["Soft bend in the standing knee"].exists)
+        XCTAssertTrue(app.staticTexts["Back flat, head in line"].exists)
+
+        // Capture the loop from the side, then each way of looking at it, for a person to review.
+        func shot(_ name: String) {
+            let attachment = XCTAttachment(screenshot: app.screenshot())
+            attachment.name = name
+            attachment.lifetime = .keepAlways
+            add(attachment)
+        }
+        tap("view-SIDE")
+        Thread.sleep(forTimeInterval: 0.6)
+        for step in 0..<8 {
+            shot("side-\(step)")
+            Thread.sleep(forTimeInterval: 0.6)
+        }
+        for view in ["FRONT", "BACK", "¾"] {
+            tap("view-\(view)")
+            Thread.sleep(forTimeInterval: 1.2)
+            shot("view-\(view)")
+        }
+
+        // To watch it: TEST_RUNNER_HOLD=40 keeps the figure playing, turning to each side in turn.
+        if let hold = ProcessInfo.processInfo.environment["HOLD"].flatMap(Double.init) {
+            let end = Date().addingTimeInterval(hold)
+            while Date() < end {
+                for view in ["SIDE", "¾", "FRONT", "BACK"] {
+                    tap("view-\(view)")
+                    Thread.sleep(forTimeInterval: 4)
+                }
+            }
+        }
+    }
+
     // MARK: - Tetrad
 
     func testTetradTileOpensTheDiamondScreen() {
