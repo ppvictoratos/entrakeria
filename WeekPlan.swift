@@ -1,5 +1,12 @@
 import Foundation
 
+/// Which side of the body a set was done on.
+enum Side: String, CaseIterable {
+    case left = "L", right = "R"
+
+    var name: String { self == .left ? "left" : "right" }
+}
+
 /// No UI or storage in here, so the watch app can share it.
 struct Move: Identifiable {
     let name: String
@@ -10,6 +17,29 @@ struct Move: Identifiable {
     var weighted = false
     /// Header the move sits under on a long stop; empty for short ones.
     var section = ""
+
+    /// Done once on each side (left and right). `sets` then counts the sets for each side, so Pigeon with one
+    /// set is two pills, and Clamshells with two sets is four.
+    var sided = false
+
+    /// Where a side's checked sets are kept in a log: "Pigeon|L" and "Pigeon|R". A move with no sides keeps
+    /// its count under its plain name.
+    func key(_ side: Side? = nil) -> String { side.map { "\(name)|\($0.rawValue)" } ?? name }
+
+    /// The sides to show, in order; a move with no sides has just the one count.
+    var sides: [Side?] { sided ? [.left, .right] : [nil] }
+
+    /// How many sets make the move finished, given the sets per side (or in all).
+    func totalSets(_ sets: Int) -> Int { sided ? sets * 2 : sets }
+
+    /// Sets checked so far across both sides, each side capped at its own sets.
+    func doneCount(_ counts: [String: Int], sets: Int) -> Int {
+        sides.reduce(0) { $0 + min(counts[key($1)] ?? 0, sets) }
+    }
+
+    func isFinished(_ counts: [String: Int], sets: Int) -> Bool {
+        doneCount(counts, sets: sets) >= totalSets(sets)
+    }
 
     /// A machine's field holds the heaviest stack you'll use; everything else is just the load.
     var weightLabel: String { section == "Machines" ? "MAX WEIGHT" : "WEIGHT" }
@@ -26,9 +56,9 @@ struct Move: Identifiable {
     /// The five-minute pre-workout warm-up, shared by the lifting buckets.
     static let warmUp: [Move] = [
         .init(name: "Hip circles", detail: "10 each way · Standing, no bending", symbol: "figure.flexibility", section: "Warm-up"),
-        .init(name: "Hip flexor stretch", detail: "30 sec per side", symbol: "figure.flexibility", section: "Warm-up"),
+        .init(name: "Hip flexor stretch", detail: "30 sec per side", symbol: "figure.flexibility", section: "Warm-up", sided: true),
         .init(name: "Glute bridge", detail: "15 reps", symbol: "figure.core.training", section: "Warm-up"),
-        .init(name: "Bird-dog", detail: "5 per side", symbol: "figure.core.training", section: "Warm-up"),
+        .init(name: "Bird-dog", detail: "5 per side", symbol: "figure.core.training", section: "Warm-up", sided: true),
         .init(name: "Squat to depth", detail: "10 reps · Bodyweight", symbol: "figure.strengthtraining.functional", section: "Warm-up")
     ]
 }
@@ -107,11 +137,11 @@ struct WeekStop: Identifiable {
             .init(name: "Pelvic tilts",   detail: "29 slow reps · Flat back",         symbol: "figure.flexibility"),
             .init(name: "Glute bridges",  detail: "2 × 12 · 2 sec squeeze",           symbol: "figure.core.training", sets: 2),
             .init(name: "Ham bridges",    detail: "2 × 12 · 2 sec squeeze",           symbol: "figure.core.training", sets: 2),
-            .init(name: "Clamshells",     detail: "2 × 20 each side",                 symbol: "figure.strengthtraining.functional", sets: 2),
-            .init(name: "Leg lifts",      detail: "2 × 10 each side · Lateral",       symbol: "figure.strengthtraining.functional", sets: 2),
-            .init(name: "Figure-4 stretch", detail: "60 sec each side · On your back",  symbol: "figure.flexibility"),
+            .init(name: "Clamshells",     detail: "2 × 20 each side",                 symbol: "figure.strengthtraining.functional", sets: 2, sided: true),
+            .init(name: "Leg lifts",      detail: "2 × 10 each side · Lateral",       symbol: "figure.strengthtraining.functional", sets: 2, sided: true),
+            .init(name: "Figure-4 stretch", detail: "60 sec each side · On your back",  symbol: "figure.flexibility", sided: true),
             .init(name: "Child's pose",   detail: "60 sec · Knees wide, breathe low", symbol: "figure.flexibility"),
-            .init(name: "Pigeon",         detail: "60 sec each side",                 symbol: "figure.flexibility"),
+            .init(name: "Pigeon",         detail: "60 sec each side",                 symbol: "figure.flexibility", sided: true),
         ])
 
     static let swim = WeekStop(
@@ -125,7 +155,7 @@ struct WeekStop: Identifiable {
             .init(name: "Water weights", detail: "3 × 12 · Chest deep, slow and controlled",
                   symbol: "dumbbell.fill", sets: 3, weighted: true),
             .init(name: "Water lunges", detail: "3 × 10 per leg · Tall posture",
-                  symbol: "figure.water.fitness", sets: 3),
+                  symbol: "figure.water.fitness", sets: 3, sided: true),
             .init(name: "Cool-down", detail: "5 min · Easy laps", symbol: "figure.pool.swim")
         ])
 
@@ -162,16 +192,16 @@ struct WeekStop: Identifiable {
         tagline: "Bands · Bar · Ends with the bag",
         moves: [
             .init(name: "Front plank",    detail: "3 × 30 sec · Long line, no sag",         symbol: "figure.core.training", sets: 3, section: "Core"),
-            .init(name: "Side plank",     detail: "3 × 30 sec per side · McGill",           symbol: "figure.core.training", sets: 3, section: "Core"),
-            .init(name: "Bird-dog holds", detail: "3 × 5 per side · McGill, slow",          symbol: "figure.core.training", sets: 3, section: "Core"),
-            .init(name: "Dead bug",       detail: "3 × 8 each side · Opposite arm and leg", symbol: "figure.core.training", sets: 3, section: "Core"),
+            .init(name: "Side plank",     detail: "3 × 30 sec per side · McGill",           symbol: "figure.core.training", sets: 3, section: "Core", sided: true),
+            .init(name: "Bird-dog holds", detail: "3 × 5 per side · McGill, slow",          symbol: "figure.core.training", sets: 3, section: "Core", sided: true),
+            .init(name: "Dead bug",       detail: "3 × 8 each side · Opposite arm and leg", symbol: "figure.core.training", sets: 3, section: "Core", sided: true),
             .init(name: "Band Pallof press", detail: "3 × 10 per side · Band at chest, resist the pull",
-                  symbol: "figure.core.training", sets: 3, section: "Core"),
+                  symbol: "figure.core.training", sets: 3, section: "Core", sided: true),
             .init(name: "Suitcase carry", detail: "4 rounds · 12 or 25 lb kettlebell · Switch hands",
                   symbol: "figure.walk", sets: 4, weighted: true, section: "Core"),
             .init(name: "Dead hang",      detail: "30–60 sec · Pull-up bar, decompression", symbol: "figure.climbing", section: "Core"),
-            .init(name: "Pigeon",         detail: "60 sec each side",                       symbol: "figure.flexibility", section: "Core"),
-            .init(name: "90/90 hip",      detail: "60 sec each side",                       symbol: "figure.flexibility", section: "Core"),
+            .init(name: "Pigeon",         detail: "60 sec each side",                       symbol: "figure.flexibility", section: "Core", sided: true),
+            .init(name: "90/90 hip",      detail: "60 sec each side",                       symbol: "figure.flexibility", section: "Core", sided: true),
             .init(name: "Speed bag",      detail: "30 sec · Boxing ritual, end of session", symbol: "figure.boxing", section: "Finisher")
         ])
 
@@ -251,15 +281,15 @@ struct WeekStop: Identifiable {
 
     private static let homeLower: [Move] = [
         .init(name: "Banded side walk", detail: "3 × 10 per side · Band above the knees",
-              symbol: "figure.walk", sets: 3, section: "Home lift"),
+              symbol: "figure.walk", sets: 3, section: "Home lift", sided: true),
         .init(name: "Block squeeze bridge", detail: "3 × 12 · Yoga block between knees, 2 sec squeeze",
               symbol: "figure.core.training", sets: 3, section: "Home lift"),
         .init(name: "Single-leg glute bridge", detail: "3 × 10 each leg · 2 sec squeeze · No bending",
-              symbol: "figure.core.training", sets: 3, section: "Home lift"),
+              symbol: "figure.core.training", sets: 3, section: "Home lift", sided: true),
         .init(name: "Goblet squat", detail: "4 × 8 · 12 lb · Slow tempo",
               symbol: "figure.strengthtraining.functional", sets: 4, weighted: true, section: "Home lift"),
         .init(name: "Reverse lunges", detail: "3 × 10 per leg · 15 lb DBs",
-              symbol: "figure.strengthtraining.functional", sets: 3, weighted: true, section: "Home lift")
+              symbol: "figure.strengthtraining.functional", sets: 3, weighted: true, section: "Home lift", sided: true)
     ]
 }
 

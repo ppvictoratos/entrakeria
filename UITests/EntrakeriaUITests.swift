@@ -77,6 +77,58 @@ final class EntrakeriaUITests: UITestCase {
         XCTAssertTrue(app.staticTexts["WEIGHT"].firstMatch.exists, "The barbell curl is not a machine")
     }
 
+    // MARK: - Two-sided moves
+
+    func testLeftAndRightFillIndependentlyInAnyOrder() {
+        tap("chip-morning")
+        let left = app.buttons["Pigeon, left set 1 of 1"]
+        let right = app.buttons["Pigeon, right set 1 of 1"]
+        scroll(to: right)
+        XCTAssertTrue(left.exists && right.exists)
+        XCTAssertEqual(left.value as? String, "Not done")
+        XCTAssertEqual(right.value as? String, "Not done")
+
+        right.tap()
+        XCTAssertEqual(right.value as? String, "Done", "Right can go first")
+        XCTAssertEqual(left.value as? String, "Not done", "Left is untouched")
+
+        left.tap()
+        XCTAssertEqual(left.value as? String, "Done")
+
+        right.tap()
+        XCTAssertEqual(right.value as? String, "Not done", "A mistap steps back")
+        XCTAssertEqual(left.value as? String, "Done")
+    }
+
+    func testTwoSetsASideMakesTwoPillsOnEachSide() {
+        tap("chip-morning")
+        let lastLeft = app.buttons["Clamshells, left set 2 of 2"]
+        scroll(to: lastLeft)
+        XCTAssertTrue(lastLeft.exists)
+        XCTAssertTrue(app.buttons["Clamshells, right set 2 of 2"].exists)
+        XCTAssertFalse(app.buttons["Clamshells, left set 3 of 2"].exists)
+    }
+
+    // MARK: - The week
+
+    func testTheWeekIsFourStopsOneOfEach() {
+        XCTAssertEqual(element("week-tally").label, "0 / 4 THIS WEEK")
+
+        tap("chip-swim")
+        let swimPill = app.buttons["Warm-up, set 1 of 1"]
+        scroll(to: swimPill)
+        swimPill.tap()
+        scrollToTop()
+        XCTAssertEqual(element("week-tally").label, "1 / 4 THIS WEEK")
+
+        tap("chip-morning")
+        let morningPill = app.buttons["Pelvic tilts, set 1 of 1"]
+        scroll(to: morningPill)
+        morningPill.tap()
+        scrollToTop()
+        XCTAssertEqual(element("week-tally").label, "2 / 4 THIS WEEK")
+    }
+
     // MARK: - Tetrad
 
     func testTetradTileOpensTheDiamondScreen() {

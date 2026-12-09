@@ -94,8 +94,8 @@ struct WatchStopView: View {
                         NavigationLink(value: MoveRoute(stopID: stop.id,
                                                         index: stop.moves.firstIndex { $0.name == move.name } ?? 0)) {
                             WatchMoveRow(move: move,
-                                         sets: sets(for: move),
-                                         done: log?.setCounts[move.name] ?? 0,
+                                         sets: move.totalSets(sets(for: move)),
+                                         done: move.doneCount(log?.setCounts ?? [:], sets: sets(for: move)),
                                          weight: phone.today?.weight(for: move, in: stop.id))
                         }
                     }
@@ -155,7 +155,9 @@ struct WatchMoveView: View {
 
     private var move: Move { stop.moves[index] }
     private var sets: Int { phone.today?.sets(for: move, in: stop.id) ?? move.sets }
-    private var done: Int { phone.stop(stop.id)?.setCounts[move.name] ?? 0 }
+    private var counts: [String: Int] { phone.stop(stop.id)?.setCounts ?? [:] }
+    private func done(_ side: Side?) -> Int { min(counts[move.key(side)] ?? 0, sets) }
+    private var allDone: Bool { move.isFinished(counts, sets: sets) }
     private var weight: Double? { phone.today?.weight(for: move, in: stop.id) }
     private var isLast: Bool { index >= stop.moves.count - 1 }
 
@@ -186,31 +188,45 @@ struct WatchMoveView: View {
                 .foregroundStyle(EnkrateiaPalette.bronze)
                 .lineLimit(4)
 
-            HStack(spacing: 4) {
-                ForEach(0..<sets, id: \.self) { i in
-                    Button { setDone(i) } label: {
-                        Capsule()
-                            .fill(i < done ? EnkrateiaPalette.gold : .clear)
-                            .overlay(Capsule().stroke(i < done ? EnkrateiaPalette.gold : EnkrateiaPalette.bronze, lineWidth: 1))
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 28)
-                            // An empty pill is filled with clear, which takes no taps without a shape of its own.
-                            .contentShape(Rectangle())
+            // Left and right fill on their own for a move done on both sides, so either can go first.
+            ForEach(move.sides, id: \.self) { side in
+                HStack(spacing: 4) {
+                    if let side {
+                        Text(side.rawValue)
+                            .font(.caption2.bold())
+                            .foregroundStyle(EnkrateiaPalette.bronze)
+                            .frame(width: 14)
+                            .accessibilityHidden(true)
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("\(move.name), set \(i + 1) of \(sets)")
-                    .accessibilityValue(i < done ? "Done" : "Not done")
+                    ForEach(0..<sets, id: \.self) { i in
+                        Button { setDone(side, i) } label: {
+                            Capsule()
+                                .fill(i < done(side) ? EnkrateiaPalette.gold : .clear)
+                                .overlay(Capsule().stroke(i < done(side) ? EnkrateiaPalette.gold : EnkrateiaPalette.bronze, lineWidth: 1))
+                                .frame(maxWidth: .infinity)
+                                .frame(height: move.sided ? 34 : 28)
+                                // An empty pill is filled with clear, which takes no taps without a shape of its own.
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(side.map { "\(move.name), \($0.name) set \(i + 1) of \(sets)" }
+                                            ?? "\(move.name), set \(i + 1) of \(sets)")
+                        .accessibilityValue(i < done(side) ? "Done" : "Not done")
+                    }
                 }
             }
 
-            // One big target for wet or sweaty fingers; the pills are for corrections.
-            Button { setDone(done) } label: {
-                Text(done >= sets ? "ALL \(sets) DONE" : "LOG SET \(done + 1) OF \(sets)")
-                    .font(.headline)
-                    .foregroundStyle(done >= sets ? EnkrateiaPalette.bronze : EnkrateiaPalette.gold)
-                    .frame(maxWidth: .infinity)
+            // One big target for wet or sweaty fingers; the pills are for corrections. A two-sided move
+            // already has big rows, one per side, so it skips this.
+            if !move.sided {
+                Button { setDone(nil, done(nil)) } label: {
+                    Text(allDone ? "ALL \(sets) DONE" : "LOG SET \(done(nil) + 1) OF \(sets)")
+                        .font(.headline)
+                        .foregroundStyle(allDone ? EnkrateiaPalette.bronze : EnkrateiaPalette.gold)
+                        .frame(maxWidth: .infinity)
+                }
+                .disabled(allDone)
             }
-            .disabled(done >= sets)
 
             if move.weighted { weightRow }
 
@@ -244,8 +260,8 @@ struct WatchMoveView: View {
     }
 
     /// Tapping the last filled pill steps back, so a mistap is one tap to undo.
-    private func setDone(_ i: Int) {
-        phone.tick(stopID: stop.id, move: move.name, count: done == i + 1 ? i : i + 1)
+    private func setDone(_ side: Side?, _ i: Int) {
+        phone.tick(stopID: stop.id, move: move.key(side), count: done(side) == i + 1 ? i : i + 1)
         WKInterfaceDevice.current().play(.click)
     }
 

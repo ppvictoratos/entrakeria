@@ -26,6 +26,7 @@ struct ContentView: View {
 
     private func isDoneThisWeek(_ stop: WeekStop) -> Bool {
         weekLogs.contains { stop.placementIDs.contains($0.stopID) && $0.isStarted }
+            || (stop.id == "machines" && week.contains { tetradStarted(on: $0) })
     }
 
     /// A tetrad workout that logged all four of its exercises lights its day in gold.
@@ -43,20 +44,9 @@ struct ContentView: View {
         tetradSessions.contains { Week.calendar.isDate($0.date, inSameDayAs: day) && !$0.logs.isEmpty }
     }
 
-    /// Days this week with a started log under any of these stops.
-    private func startedDays(_ stopIDs: [String]) -> Int {
-        Set(weekLogs.filter { stopIDs.contains($0.stopID) && $0.isStarted }
-            .map { Week.calendar.startOfDay(for: $0.day) }).count
-    }
-
-    /// Your week: lift 2, swim 1, outside 2. Morning is a daily start and the tetrad is as-needed, so neither counts here.
+    /// The week is four stops, one of each: Morning, Swim, Lift and Outside. A tetrad day counts as Lift.
     private var weekProgress: (done: Int, goal: Int) {
-        let parts: [(done: Int, goal: Int)] = [
-            (min(startedDays(WeekStop.liftIDs), 2), 2),
-            (min(startedDays(["swim"]), 1), 1),
-            (min(startedDays(WeekStop.outsideIDs), 2), 2)
-        ]
-        return (parts.reduce(0) { $0 + $1.done }, parts.reduce(0) { $0 + $1.goal })
+        (WeekStop.all.filter(isDoneThisWeek).count, WeekStop.goal)
     }
 
     var body: some View {
@@ -169,6 +159,7 @@ struct ContentView: View {
             .foregroundStyle(weekProgress.done >= weekProgress.goal ? EnkrateiaPalette.gold : EnkrateiaPalette.bronze)
             .font(.system(size: 11, weight: .medium))
             .kerning(2)
+            .accessibilityIdentifier("week-tally")
     }
 
     @ViewBuilder private var dayContent: some View {
@@ -416,12 +407,12 @@ private struct StopSection: View {
                 let cfg = config(for: move)
                 MoveCard(move: move,
                          sets: cfg?.sets ?? move.sets,
-                         done: log.setCounts[move.name] ?? 0,
+                         counts: log.setCounts,
                          weight: log.weights[move.name] ?? cfg?.weight,
                          configuring: configuring,
                          locked: locked,
-                         setDone: { count in
-                             log.setCounts[move.name] = count
+                         setDone: { side, count in
+                             log.setCounts[move.key(side)] = count
                              onChange()
                          },
                          setWeight: { weight in
@@ -432,7 +423,9 @@ private struct StopSection: View {
                          },
                          setSets: { sets in
                              editableConfig(for: move).sets = sets
-                             if (log.setCounts[move.name] ?? 0) > sets { log.setCounts[move.name] = sets }
+                             for side in move.sides where (log.setCounts[move.key(side)] ?? 0) > sets {
+                                 log.setCounts[move.key(side)] = sets
+                             }
                              onChange()
                          })
                 }
@@ -693,15 +686,15 @@ private struct StopPicker: View {
 private struct MoveCard: View {
     let move: Move
     let sets: Int
-    let done: Int
+    let counts: [String: Int]
     let weight: Double?
     let configuring: Bool
     let locked: Bool
-    let setDone: (Int) -> Void
+    let setDone: (Side?, Int) -> Void
     let setWeight: (Double?) -> Void
     let setSets: (Int) -> Void
 
-    private var finished: Bool { done >= sets }
+    private var finished: Bool { move.isFinished(counts, sets: sets) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -729,7 +722,7 @@ private struct MoveCard: View {
                 }
             }
 
-            SetPills(name: move.name, sets: sets, done: done, setDone: setDone)
+            SetPills(move: move, sets: sets, counts: counts, setDone: setDone)
                 .disabled(locked)
 
             if move.weighted {
@@ -743,19 +736,36 @@ private struct MoveCard: View {
     }
 }
 
-/// One pill per set, sharing the card's width equally.
+/// One pill per set, sharing the card's width equally. A move done on both sides gets two groups, left
+/// and right, that fill on their own, so either side can go first.
 private struct SetPills: View {
-    let name: String
+    let move: Move
     let sets: Int
-    let done: Int
-    let setDone: (Int) -> Void
+    let counts: [String: Int]
+    let setDone: (Side?, Int) -> Void
 
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 14) {
+            ForEach(move.sides, id: \.self) { side in group(side) }
+        }
+        .padding(.vertical, -11)
+    }
+
+    private func group(_ side: Side?) -> some View {
+        let done = min(counts[move.key(side)] ?? 0, sets)
+        return HStack(spacing: 6) {
+            if let side {
+                Text(side.rawValue)
+                    .font(.system(size: 10, weight: .semibold))
+                    .kerning(1)
+                    .foregroundStyle(EnkrateiaPalette.bronze)
+                    .frame(width: 12)
+                    .accessibilityHidden(true)
+            }
             ForEach(0..<sets, id: \.self) { i in
                 Button {
                     // Tapping the last filled pill steps back, so a mistap is one tap to undo.
-                    setDone(done == i + 1 ? i : i + 1)
+                    setDone(side, done == i + 1 ? i : i + 1)
                 } label: {
                     Capsule()
                         .fill(i < done ? EnkrateiaPalette.gold : .clear)
@@ -766,11 +776,11 @@ private struct SetPills: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("\(name), set \(i + 1) of \(sets)")
+                .accessibilityLabel(side.map { "\(move.name), \($0.name) set \(i + 1) of \(sets)" }
+                                    ?? "\(move.name), set \(i + 1) of \(sets)")
                 .accessibilityValue(i < done ? "Done" : "Not done")
             }
         }
-        .padding(.vertical, -11)
     }
 }
 

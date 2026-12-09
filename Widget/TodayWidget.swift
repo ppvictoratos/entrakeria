@@ -12,7 +12,7 @@ struct TodayEntry: TimelineEntry {
     var stop: WeekStop? { stopID.flatMap(WeekStop.named) }
 
     func sets(for move: Move) -> Int { sets[move.name] ?? move.sets }
-    func done(for move: Move) -> Int { done[move.name] ?? 0 }
+    func isFinished(_ move: Move) -> Bool { move.isFinished(done, sets: sets(for: move)) }
 
     static let placeholder = TodayEntry(date: .now, stopID: "machines",
                                         done: ["Cat-cow": 1], sets: [:])
@@ -41,7 +41,7 @@ struct TodayProvider: TimelineProvider {
         // Prefer a stop with work still open; else whatever is placed first.
         let log = logs.first { log in
             guard let stop = WeekStop.named(log.stopID) else { return false }
-            return stop.moves.contains { (log.setCounts[$0.name] ?? 0) < $0.sets }
+            return stop.moves.contains { !$0.isFinished(log.setCounts, sets: $0.sets) }
         } ?? logs.first
         guard let log, let stop = WeekStop.named(log.stopID) else {
             return TodayEntry(date: .now, stopID: nil, done: [:], sets: [:])
@@ -76,7 +76,7 @@ struct TodayWidgetView: View {
     /// The moves still open, in order, plus the last finished one for context when there's room.
     private var moves: [Move] {
         guard let stop = entry.stop else { return [] }
-        let open = stop.moves.filter { entry.done(for: $0) < entry.sets(for: $0) }
+        let open = stop.moves.filter { !entry.isFinished($0) }
         return Array(open.prefix(limit))
     }
 
@@ -104,7 +104,7 @@ struct TodayWidgetView: View {
                 } else {
                     ForEach(moves) { move in
                         WidgetMoveRow(stopID: stop.id, move: move,
-                                      sets: entry.sets(for: move), done: entry.done(for: move))
+                                      sets: entry.sets(for: move), counts: entry.done)
                     }
                     Spacer(minLength: 0)
                 }
@@ -124,7 +124,7 @@ struct TodayWidgetView: View {
     }
 
     private func progress(_ stop: WeekStop) -> String {
-        let finished = stop.moves.filter { entry.done(for: $0) >= entry.sets(for: $0) }.count
+        let finished = stop.moves.filter { entry.isFinished($0) }.count
         return "\(finished) / \(stop.moves.count)"
     }
 }
@@ -133,7 +133,7 @@ private struct WidgetMoveRow: View {
     let stopID: String
     let move: Move
     let sets: Int
-    let done: Int
+    let counts: [String: Int]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -151,17 +151,23 @@ private struct WidgetMoveRow: View {
                     .foregroundStyle(EnkrateiaPalette.bronze)
                     .lineLimit(1)
             }
-            HStack(spacing: 4) {
-                ForEach(0..<sets, id: \.self) { i in
-                    Button(intent: TickSetIntent(stopID: stopID, moveName: move.name,
-                                                 count: done == i + 1 ? i : i + 1)) {
-                        Capsule()
-                            .fill(i < done ? EnkrateiaPalette.gold : EnkrateiaPalette.gold.opacity(0.001))
-                            .overlay(Capsule().stroke(i < done ? EnkrateiaPalette.gold : EnkrateiaPalette.bronze, lineWidth: 1))
-                            .frame(height: 14)
-                            .frame(maxWidth: .infinity)
+            // A move done on both sides shows a left group and a right group, each filling on its own.
+            HStack(spacing: 10) {
+                ForEach(move.sides, id: \.self) { side in
+                    let done = min(counts[move.key(side)] ?? 0, sets)
+                    HStack(spacing: 4) {
+                        ForEach(0..<sets, id: \.self) { i in
+                            Button(intent: TickSetIntent(stopID: stopID, moveName: move.key(side),
+                                                         count: done == i + 1 ? i : i + 1)) {
+                                Capsule()
+                                    .fill(i < done ? EnkrateiaPalette.gold : EnkrateiaPalette.gold.opacity(0.001))
+                                    .overlay(Capsule().stroke(i < done ? EnkrateiaPalette.gold : EnkrateiaPalette.bronze, lineWidth: 1))
+                                    .frame(height: 14)
+                                    .frame(maxWidth: .infinity)
+                            }
+                            .buttonStyle(.plain)
+                        }
                     }
-                    .buttonStyle(.plain)
                 }
             }
         }
