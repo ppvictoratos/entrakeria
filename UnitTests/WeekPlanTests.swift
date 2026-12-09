@@ -108,6 +108,22 @@ struct WeekPlanTests {
         #expect(machines.allSatisfy { $0.weighted })
     }
 
+    @Test("Lower has the PT's single-leg RDL: weighted with a dumbbell, once per side, no machine")
+    func singleLegRDL() throws {
+        let rdl = try #require(WeekStop.lower.moves.first { $0.name == "Single-leg RDL" })
+        #expect(rdl.sided && rdl.weighted)
+        #expect(rdl.sets == 3)
+        #expect(rdl.section == "Free weights")
+        #expect(rdl.weightLabel == "WEIGHT", "A dumbbell is not a machine")
+    }
+
+    @Test("Lower rounds out with bodyweight moves that need no equipment")
+    func bodyweightLower() {
+        let names = WeekStop.lower.moves.filter { $0.section == "Bodyweight" }.map(\.name)
+        #expect(names == ["Box squat", "Step-up", "Calf raise", "Wall sit"])
+        #expect(WeekStop.lower.moves.filter { $0.section == "Bodyweight" }.allSatisfy { !$0.weighted })
+    }
+
     @Test("under(_:) changes the section and nothing else")
     func underKeepsTheRest() {
         let move = Move(name: "X", detail: "d", symbol: "s", sets: 3, weighted: true, section: "A")

@@ -172,7 +172,7 @@ struct WeekStop: Identifiable {
     static let lower = WeekStop(
         id: "lower", name: "Lower", symbol: "figure.strengthtraining.functional",
         tagline: "Glutes · Hinge · Legs",
-        moves: Move.warmUp + lowerMachines)
+        moves: Move.warmUp + lowerMachines + lowerFree)
 
     /// What you do at home with the pull-up bar, bands, blocks and dumbbells.
     static let home = WeekStop(
@@ -277,6 +277,20 @@ struct WeekStop: Identifiable {
               symbol: "figure.strengthtraining.functional", sets: 3, weighted: true, section: "Machines"),
         .init(name: "Smith machine squat", detail: "3 × 8 · Start light · Neutral spine",
               symbol: "figure.strengthtraining.functional", sets: 3, weighted: true, section: "Machines")
+    ]
+
+    /// No machine needed: the PT's single-leg RDL, then simple bodyweight work.
+    private static let lowerFree: [Move] = [
+        .init(name: "Single-leg RDL", detail: "3 × 8 per leg · One dumbbell · Hips back, flat back",
+              symbol: "figure.strengthtraining.functional", sets: 3, weighted: true, section: "Free weights", sided: true),
+        .init(name: "Box squat", detail: "3 × 10 · Sit back to a bench, tap, stand",
+              symbol: "figure.strengthtraining.functional", sets: 3, section: "Bodyweight"),
+        .init(name: "Step-up", detail: "3 × 10 per leg · Low step, press through the heel",
+              symbol: "figure.strengthtraining.functional", sets: 3, section: "Bodyweight", sided: true),
+        .init(name: "Calf raise", detail: "3 × 15 · Pause at the top",
+              symbol: "figure.strengthtraining.functional", sets: 3, section: "Bodyweight"),
+        .init(name: "Wall sit", detail: "3 × 30 sec · Back flat on the wall",
+              symbol: "figure.strengthtraining.functional", sets: 3, section: "Bodyweight")
     ]
 
     private static let homeLower: [Move] = [
