@@ -17,19 +17,39 @@ move should look without the app shipping video, GIFs or 3D models.
 
 Where it shows: a play button next to the move's name, on moves that set `demo:` in `WeekPlan.swift`.
 
-## Adding an exercise
+## The animations so far
 
-1. Copy `tools/animations/single_leg_rdl.py` and describe the movement with a few angles. The script builds
-   every joint from them with forward kinematics, so each bone keeps a constant length.
-2. Run it from the repo root. It writes `Animations/<id>.json`.
-3. Give the move `demo: "<id>"` in `WeekPlan.swift`.
-4. Run the unit tests. `ExerciseAnimationTests` checks that bones keep their length, nothing goes below the
-   floor, the standing foot stays planted, and the file stays small.
-5. Look at it. `testSeeTheFormShowsTheFigureAndItsCues` captures a screenshot of every part of the loop;
-   `TEST_RUNNER_HOLD=40` keeps it playing on a visible simulator so you can watch.
+Squat to depth, box squat, goblet squat, calf raise, wall sit, reverse lunge, single-leg RDL, glute bridge,
+clamshell, bird-dog, dead bug, dumbbell curl, barbell curl, chin-up and hip flexor stretch. The play button
+shows on every move that sets `demo:` in `WeekPlan.swift`; warm-up moves such as Squat to depth appear in
+several buckets.
 
-The file format is in `ExerciseAnimation.swift`: `joints`, `bones`, `head`, `samples`, `timing`, `props`,
-`cues`.
+## Adding or changing an exercise
+
+The shared rig is `tools/animations/rig.py`; the exercises are in `tools/animations/exercises.py`. (The
+single-leg RDL is the older stand-alone `single_leg_rdl.py`.)
+
+1. Describe the exercise as a few **key poses**: where the pelvis is, which way the spine points, and each
+   limb. A limb is either two directions (`("d", upper, lower)`), or a hand or foot **target** with a
+   direction for the elbow or knee to bend toward (`("ik", target, pole)`). Anything given a target stays
+   planted, which is what keeps feet on the floor in a squat and hands on the bar in a chin-up.
+2. `build(...)` blends the poses, solves every sample, and writes `Animations/<id>.json`. Bone lengths are
+   constant by construction.
+3. Run `python3 tools/animations/exercises.py`, then look at it with
+   `python3 tools/animations/preview.py <out-prefix> [id ...]`, which draws start, end and three-quarter views
+   of each exercise to a PNG without opening the app.
+4. Give the move `demo: "<id>"` in `WeekPlan.swift`.
+5. Run the unit tests. `AllAnimationsTests` runs over every animation the plan uses: bones keep their length,
+   nothing goes below the floor, names resolve, the file is small, there are cues and a loop, and no file is
+   left unused.
+6. For the real renderer, run the form-screen UI tests; they attach a screenshot per move.
+   `TEST_RUNNER_HOLD=40` on `testSeeTheFormShowsTheFigureAndItsCues` keeps one playing on a visible simulator.
+
+Props: `dumbbell` (at a joint or between two, along x, y or z), `bar` (between two joints, or fixed
+overhead), and `box` (a wireframe bench, step or wall). Each exercise can set `view` (the angle it first
+appears from), `focusY` and `extent` (framing; floor exercises zoom in).
+
+The format is described in `ExerciseAnimation.swift`.
 
 ## Caveats
 

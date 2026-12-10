@@ -173,6 +173,43 @@ final class EntrakeriaUITests: UITestCase {
         }
     }
 
+    /// Opens each move's form screen, checks it shows a figure and cues, and keeps a screenshot to review.
+    private func openForms(_ moves: [String], file: StaticString = #filePath, line: UInt = #line) {
+        for name in moves {
+            let button = element("demo-\(name)")
+            scroll(to: button, maxSwipes: 18)
+            XCTAssertTrue(button.exists, "\(name) has no form button", file: file, line: line)
+            button.tap()
+            XCTAssertTrue(element("figure").waitForExistence(timeout: 5), "\(name): no figure", file: file, line: line)
+            XCTAssertTrue(app.staticTexts["KEEP IN MIND"].exists, file: file, line: line)
+            Thread.sleep(forTimeInterval: 1.0)
+            let attachment = XCTAttachment(screenshot: app.screenshot())
+            attachment.name = "form-\(name)"
+            attachment.lifetime = .keepAlways
+            add(attachment)
+            dismissSheet()
+            waitUntilGone("figure")
+        }
+    }
+
+    func testFormScreensOpenForLowerBodyMoves() {
+        place("machines", "lower")
+        openForms(["Hip flexor stretch", "Glute bridge", "Bird-dog", "Squat to depth",
+                   "Box squat", "Calf raise", "Wall sit"])
+    }
+
+    func testFormScreensOpenForHomeMoves() {
+        place("machines", "home")
+        openForms(["Chin-ups", "DB curl", "Goblet squat", "Reverse lunges"])
+    }
+
+    func testFormScreensOpenForMorningAndUpperMoves() {
+        tap("chip-morning")
+        openForms(["Glute bridges", "Clamshells"])
+        place("machines", "upper")
+        openForms(["Barbell curl"])
+    }
+
     // MARK: - Tetrad
 
     func testTetradTileOpensTheDiamondScreen() {

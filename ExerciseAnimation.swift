@@ -15,12 +15,19 @@ struct ExerciseAnimation: Decodable, Equatable {
         var total: Double { down + holdBottom + up + holdTop }
     }
 
-    /// Something the figure holds, drawn at a joint.
+    /// Something the figure holds or stands near. Sizes are millimeters.
+    /// - dumbbell: at a joint (or halfway between two), along an axis of x, y or z.
+    /// - bar: between two joints, reaching `length` past each end; or fixed at `at`, `length` long, along x.
+    /// - box: scenery, a wireframe block centered at `at`: a bench, a step, a wall.
     struct Prop: Decodable, Equatable {
         let kind: String
-        let joint: String
-        let length: Int
-        let plate: Int
+        var joint: String? = nil
+        var joint2: String? = nil
+        var axis: String? = nil
+        var length: Int? = nil
+        var plate: Int? = nil
+        var at: [Int]? = nil
+        var size: [Int]? = nil
     }
 
     let id: String
@@ -34,6 +41,12 @@ struct ExerciseAnimation: Decodable, Equatable {
     let timing: Timing
     let props: [Prop]
     let cues: [String]
+    /// Degrees to first show the figure from: 0 is the front, 90 the side.
+    var view: Double? = nil
+    /// The height in meters the picture centers on, and how many meters tall it shows. The default frames
+    /// a standing figure; a move on the floor zooms in.
+    var focusY: Double? = nil
+    var extent: Double? = nil
 
     var jointIndex: [String: Int] {
         Dictionary(uniqueKeysWithValues: joints.enumerated().map { ($1, $0) })

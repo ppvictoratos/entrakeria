@@ -59,10 +59,10 @@ struct Move: Identifiable {
     /// The five-minute pre-workout warm-up, shared by the lifting buckets.
     static let warmUp: [Move] = [
         .init(name: "Hip circles", detail: "10 each way · Standing, no bending", symbol: "figure.flexibility", section: "Warm-up"),
-        .init(name: "Hip flexor stretch", detail: "30 sec per side", symbol: "figure.flexibility", section: "Warm-up", sided: true),
-        .init(name: "Glute bridge", detail: "15 reps", symbol: "figure.core.training", section: "Warm-up"),
-        .init(name: "Bird-dog", detail: "5 per side", symbol: "figure.core.training", section: "Warm-up", sided: true),
-        .init(name: "Squat to depth", detail: "10 reps · Bodyweight", symbol: "figure.strengthtraining.functional", section: "Warm-up")
+        .init(name: "Hip flexor stretch", detail: "30 sec per side", symbol: "figure.flexibility", section: "Warm-up", sided: true, demo: "hip-flexor-stretch"),
+        .init(name: "Glute bridge", detail: "15 reps", symbol: "figure.core.training", section: "Warm-up", demo: "glute-bridge"),
+        .init(name: "Bird-dog", detail: "5 per side", symbol: "figure.core.training", section: "Warm-up", sided: true, demo: "bird-dog"),
+        .init(name: "Squat to depth", detail: "10 reps · Bodyweight", symbol: "figure.strengthtraining.functional", section: "Warm-up", demo: "squat")
     ]
 }
 
@@ -138,9 +138,9 @@ struct WeekStop: Identifiable {
         id: "morning", name: "Morning", symbol: "sunrise.fill", tagline: "Floor reset · Every day",
         moves: [
             .init(name: "Pelvic tilts",   detail: "29 slow reps · Flat back",         symbol: "figure.flexibility"),
-            .init(name: "Glute bridges",  detail: "2 × 12 · 2 sec squeeze",           symbol: "figure.core.training", sets: 2),
+            .init(name: "Glute bridges",  detail: "2 × 12 · 2 sec squeeze",           symbol: "figure.core.training", sets: 2, demo: "glute-bridge"),
             .init(name: "Ham bridges",    detail: "2 × 12 · 2 sec squeeze",           symbol: "figure.core.training", sets: 2),
-            .init(name: "Clamshells",     detail: "2 × 20 each side",                 symbol: "figure.strengthtraining.functional", sets: 2, sided: true),
+            .init(name: "Clamshells",     detail: "2 × 20 each side",                 symbol: "figure.strengthtraining.functional", sets: 2, sided: true, demo: "clamshell"),
             .init(name: "Leg lifts",      detail: "2 × 10 each side · Lateral",       symbol: "figure.strengthtraining.functional", sets: 2, sided: true),
             .init(name: "Figure-4 stretch", detail: "60 sec each side · On your back",  symbol: "figure.flexibility", sided: true),
             .init(name: "Child's pose",   detail: "60 sec · Knees wide, breathe low", symbol: "figure.flexibility"),
@@ -196,8 +196,8 @@ struct WeekStop: Identifiable {
         moves: [
             .init(name: "Front plank",    detail: "3 × 30 sec · Long line, no sag",         symbol: "figure.core.training", sets: 3, section: "Core"),
             .init(name: "Side plank",     detail: "3 × 30 sec per side · McGill",           symbol: "figure.core.training", sets: 3, section: "Core", sided: true),
-            .init(name: "Bird-dog holds", detail: "3 × 5 per side · McGill, slow",          symbol: "figure.core.training", sets: 3, section: "Core", sided: true),
-            .init(name: "Dead bug",       detail: "3 × 8 each side · Opposite arm and leg", symbol: "figure.core.training", sets: 3, section: "Core", sided: true),
+            .init(name: "Bird-dog holds", detail: "3 × 5 per side · McGill, slow",          symbol: "figure.core.training", sets: 3, section: "Core", sided: true, demo: "bird-dog"),
+            .init(name: "Dead bug",       detail: "3 × 8 each side · Opposite arm and leg", symbol: "figure.core.training", sets: 3, section: "Core", sided: true, demo: "dead-bug"),
             .init(name: "Band Pallof press", detail: "3 × 10 per side · Band at chest, resist the pull",
                   symbol: "figure.core.training", sets: 3, section: "Core", sided: true),
             .init(name: "Suitcase carry", detail: "4 rounds · 12 or 25 lb kettlebell · Switch hands",
@@ -255,14 +255,14 @@ struct WeekStop: Identifiable {
         .init(name: "Incline overhead press", detail: "3 × 10 · Back on the pad, ribs down",
               symbol: "figure.strengthtraining.traditional", sets: 3, weighted: true, section: "Machines"),
         .init(name: "Barbell curl", detail: "3 × 10 · Slow on the way down",
-              symbol: "figure.strengthtraining.traditional", sets: 3, weighted: true, section: "Free weights")
+              symbol: "figure.strengthtraining.traditional", sets: 3, weighted: true, section: "Free weights", demo: "barbell-curl")
     ]
 
     private static let homeUpper: [Move] = [
         .init(name: "Chin-ups", detail: "4 × AMRAP · Stop 1–2 short of failure",
-              symbol: "figure.climbing", sets: 4, section: "Home lift"),
+              symbol: "figure.climbing", sets: 4, section: "Home lift", demo: "chin-up"),
         .init(name: "DB curl", detail: "3 × 10 · 15 lb DBs · Slow on the way down",
-              symbol: "figure.strengthtraining.traditional", sets: 3, weighted: true, section: "Home lift")
+              symbol: "figure.strengthtraining.traditional", sets: 3, weighted: true, section: "Home lift", demo: "db-curl")
     ]
 
     private static let lowerMachines: [Move] = [
@@ -288,13 +288,13 @@ struct WeekStop: Identifiable {
               symbol: "figure.strengthtraining.functional", sets: 3, weighted: true, section: "Free weights", sided: true,
               demo: "single-leg-rdl"),
         .init(name: "Box squat", detail: "3 × 10 · Sit back to a bench, tap, stand",
-              symbol: "figure.strengthtraining.functional", sets: 3, section: "Bodyweight"),
+              symbol: "figure.strengthtraining.functional", sets: 3, section: "Bodyweight", demo: "box-squat"),
         .init(name: "Step-up", detail: "3 × 10 per leg · Low step, press through the heel",
               symbol: "figure.strengthtraining.functional", sets: 3, section: "Bodyweight", sided: true),
         .init(name: "Calf raise", detail: "3 × 15 · Pause at the top",
-              symbol: "figure.strengthtraining.functional", sets: 3, section: "Bodyweight"),
+              symbol: "figure.strengthtraining.functional", sets: 3, section: "Bodyweight", demo: "calf-raise"),
         .init(name: "Wall sit", detail: "3 × 30 sec · Back flat on the wall",
-              symbol: "figure.strengthtraining.functional", sets: 3, section: "Bodyweight")
+              symbol: "figure.strengthtraining.functional", sets: 3, section: "Bodyweight", demo: "wall-sit")
     ]
 
     private static let homeLower: [Move] = [
@@ -305,9 +305,9 @@ struct WeekStop: Identifiable {
         .init(name: "Single-leg glute bridge", detail: "3 × 10 each leg · 2 sec squeeze · No bending",
               symbol: "figure.core.training", sets: 3, section: "Home lift", sided: true),
         .init(name: "Goblet squat", detail: "4 × 8 · 12 lb · Slow tempo",
-              symbol: "figure.strengthtraining.functional", sets: 4, weighted: true, section: "Home lift"),
+              symbol: "figure.strengthtraining.functional", sets: 4, weighted: true, section: "Home lift", demo: "goblet-squat"),
         .init(name: "Reverse lunges", detail: "3 × 10 per leg · 15 lb DBs",
-              symbol: "figure.strengthtraining.functional", sets: 3, weighted: true, section: "Home lift", sided: true)
+              symbol: "figure.strengthtraining.functional", sets: 3, weighted: true, section: "Home lift", sided: true, demo: "reverse-lunge")
     ]
 }
 

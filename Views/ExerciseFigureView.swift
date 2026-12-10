@@ -1,4 +1,5 @@
 import SwiftUI
+import simd
 
 /// The figure for an exercise, drawn live and looping. Drag to turn it.
 struct ExerciseFigureView: View {
@@ -17,9 +18,12 @@ struct ExerciseFigureView: View {
             }
         }
         .contentShape(Rectangle())
-        .gesture(
-            DragGesture(minimumDistance: 2)
+        // Turns only on a sideways drag, and lets an up or down drag through, so the screen still scrolls
+        // and the sheet still closes when a finger starts on the figure.
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 8)
                 .onChanged { drag in
+                    guard dragStart != nil || abs(drag.translation.width) > abs(drag.translation.height) else { return }
                     let start = dragStart ?? yaw
                     dragStart = start
                     yaw = start + drag.translation.width * 0.012
@@ -41,8 +45,9 @@ struct ExerciseFigureView: View {
 
         // World center of the picture and meters-to-points scale, so the whole movement stays in frame.
         // Framed for the full standing height, so the head is never cut off at the top of the movement.
-        let center = FigureCamera.project(SIMD3(0, 0.86, -0.15), yaw: yaw)
-        let scale = min(size.width / 2.0, size.height / 2.0)
+        let extent = animation.extent ?? 2.0
+        let center = FigureCamera.project(SIMD3(0, animation.focusY ?? 0.86, -0.15), yaw: yaw)
+        let scale = min(size.width / extent, size.height / extent)
         func screen(_ p: SIMD3<Double>) -> (point: CGPoint, depth: Double) {
             let v = FigureCamera.project(p, yaw: yaw)
             return (CGPoint(x: size.width / 2 + (v.x - center.x) * scale,
@@ -92,20 +97,69 @@ struct ExerciseFigureView: View {
             }))
         }
 
-        for prop in animation.props where prop.kind == "dumbbell" {
-            guard let j = index[prop.joint] else { continue }
-            let half = Double(prop.length) / 2000
-            let a = screen(joints[j] + SIMD3(0, 0, -half)), b = screen(joints[j] + SIMD3(0, 0, half))
-            let plate = Double(prop.plate) / 1000 * scale
-            items.append(((a.depth + b.depth) / 2, { ctx in
-                var bar = Path()
-                bar.move(to: a.point); bar.addLine(to: b.point)
-                ctx.stroke(bar, with: .color(EnkrateiaPalette.parchment), style: StrokeStyle(lineWidth: 4, lineCap: .round))
-                for end in [a.point, b.point] {
-                    ctx.fill(Path(ellipseIn: CGRect(x: end.x - plate / 2, y: end.y - plate / 2, width: plate, height: plate)),
-                             with: .color(EnkrateiaPalette.parchment))
+        func position(_ name: String?) -> SIMD3<Double>? {
+            name.flatMap { index[$0] }.map { joints[$0] }
+        }
+        func line(_ a: CGPoint, _ b: CGPoint, color: Color, width: CGFloat) -> (inout GraphicsContext) -> Void {
+            { ctx in
+                var path = Path()
+                path.move(to: a); path.addLine(to: b)
+                ctx.stroke(path, with: .color(color), style: StrokeStyle(lineWidth: width, lineCap: .round))
+            }
+        }
+        func plate(at point: CGPoint, diameter: Double) -> (inout GraphicsContext) -> Void {
+            { ctx in
+                ctx.fill(Path(ellipseIn: CGRect(x: point.x - diameter / 2, y: point.y - diameter / 2,
+                                                width: diameter, height: diameter)),
+                         with: .color(EnkrateiaPalette.parchment))
+            }
+        }
+
+        for prop in animation.props {
+            let diameter = Double(prop.plate ?? 50) / 1000 * scale
+            switch prop.kind {
+            case "dumbbell":
+                guard var center = position(prop.joint) else { continue }
+                if let other = position(prop.joint2) { center = (center + other) / 2 }
+                let axis: SIMD3<Double> = prop.axis == "x" ? SIMD3(1, 0, 0) : prop.axis == "y" ? SIMD3(0, 1, 0) : SIMD3(0, 0, 1)
+                let half = Double(prop.length ?? 160) / 2000
+                let a = screen(center - axis * half), b = screen(center + axis * half)
+                let bar = line(a.point, b.point, color: EnkrateiaPalette.parchment, width: 4)
+                let ends = [plate(at: a.point, diameter: diameter), plate(at: b.point, diameter: diameter)]
+                items.append(((a.depth + b.depth) / 2, { ctx in bar(&ctx); ends.forEach { $0(&ctx) } }))
+
+            case "bar":
+                let reach = Double(prop.length ?? 0) / 1000
+                var from: SIMD3<Double>, to: SIMD3<Double>
+                if let a = position(prop.joint), let b = position(prop.joint2) {
+                    let along = simd_normalize(b - a)
+                    from = a - along * reach; to = b + along * reach
+                } else if let at = prop.at, at.count == 3 {
+                    let center = SIMD3(Double(at[0]), Double(at[1]), Double(at[2])) / 1000
+                    from = center - SIMD3(reach / 2, 0, 0); to = center + SIMD3(reach / 2, 0, 0)
+                } else { continue }
+                let a = screen(from), b = screen(to)
+                let bar = line(a.point, b.point, color: EnkrateiaPalette.parchment, width: 4)
+                let ends = [plate(at: a.point, diameter: diameter), plate(at: b.point, diameter: diameter)]
+                items.append(((a.depth + b.depth) / 2, { ctx in bar(&ctx); ends.forEach { $0(&ctx) } }))
+
+            case "box":
+                guard let at = prop.at, let box = prop.size, at.count == 3, box.count == 3 else { continue }
+                let c = SIMD3(Double(at[0]), Double(at[1]), Double(at[2])) / 1000
+                let h = SIMD3(Double(box[0]), Double(box[1]), Double(box[2])) / 2000
+                // Scenery goes behind the figure, drawn first.
+                let corners = (0..<8).map { i in
+                    screen(c + SIMD3(i & 1 == 0 ? -h.x : h.x, i & 2 == 0 ? -h.y : h.y, i & 4 == 0 ? -h.z : h.z)).point
                 }
-            }))
+                var edges = Path()
+                for i in 0..<8 { for bit in [1, 2, 4] where i & bit == 0 {
+                    edges.move(to: corners[i]); edges.addLine(to: corners[i | bit])
+                } }
+                items.append((-1e9, { ctx in ctx.stroke(edges, with: .color(EnkrateiaPalette.bronze.opacity(0.7)), lineWidth: 1) }))
+
+            default:
+                continue
+            }
         }
 
         for item in items.sorted(by: { $0.depth < $1.depth }) { item.draw(&context) }
@@ -130,13 +184,15 @@ struct ExerciseDemoView: View {
     let name: String
     let animationID: String
 
-    @State private var yaw = 0.6
+    @State private var yaw: Double
     private let animation: ExerciseAnimation?
 
     init(name: String, animationID: String) {
         self.name = name
         self.animationID = animationID
-        animation = ExerciseAnimation.load(animationID)
+        let loaded = ExerciseAnimation.load(animationID)
+        animation = loaded
+        _yaw = State(initialValue: (loaded?.view ?? 35) * .pi / 180)
     }
 
     private static let views: [(label: String, yaw: Double)] = [

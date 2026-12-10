@@ -39,7 +39,7 @@ struct ExerciseAnimationTests {
         let known = Set(animation.joints)
         #expect(animation.bones.allSatisfy { $0.count == 2 && known.contains($0[0]) && known.contains($0[1]) })
         #expect(known.contains(animation.head))
-        #expect(animation.props.allSatisfy { known.contains($0.joint) })
+        #expect(animation.props.allSatisfy { $0.joint.map(known.contains) ?? true })
     }
 
     @Test("Bones keep their length through the whole movement, so the body never stretches")
@@ -189,5 +189,86 @@ struct ExerciseAnimationTests {
     func rdlIsWired() throws {
         let move = try #require(WeekStop.lower.moves.first { $0.name == "Single-leg RDL" })
         #expect(move.demo == "single-leg-rdl")
+    }
+}
+
+/// The same rules for every animation the plan uses, so a new exercise is checked the day it is added.
+@Suite("Every exercise animation")
+struct AllAnimationsTests {
+    static let ids: [String] = Array(Set(
+        (WeekStop.all + WeekStop.buckets + [WeekStop.core]).flatMap { $0.moves.compactMap { $0.demo } }
+    )).sorted()
+
+    private func joint(_ name: String, in sample: [Int], of animation: ExerciseAnimation) throws -> SIMD3<Double> {
+        let i = try #require(animation.jointIndex[name])
+        return SIMD3(Double(sample[i * 3]), Double(sample[i * 3 + 1]), Double(sample[i * 3 + 2])) / 1000
+    }
+
+    @Test("There are animations to test")
+    func someExist() {
+        #expect(Self.ids.count >= 10)
+    }
+
+    @Test("It loads, and every pose has an x, y and z for every joint", arguments: ids)
+    func loadsWithTheRightShape(id: String) throws {
+        let animation = try #require(ExerciseAnimation.load(id), "\(id) is named by a move but won't load")
+        #expect(animation.id == id)
+        #expect(animation.samples.count > 10)
+        #expect(animation.samples.allSatisfy { $0.count == animation.joints.count * 3 })
+    }
+
+    @Test("Bones, the head and props only name joints that exist", arguments: ids)
+    func namesResolve(id: String) throws {
+        let animation = try #require(ExerciseAnimation.load(id))
+        let known = Set(animation.joints)
+        #expect(animation.bones.allSatisfy { $0.count == 2 && known.contains($0[0]) && known.contains($0[1]) })
+        #expect(known.contains(animation.head))
+        for prop in animation.props {
+            #expect(["dumbbell", "bar", "box"].contains(prop.kind), "Unknown prop \(prop.kind)")
+            #expect(prop.joint.map(known.contains) ?? true && prop.joint2.map(known.contains) ?? true)
+            if prop.kind == "box" { #expect(prop.at?.count == 3 && prop.size?.count == 3) }
+            if prop.kind == "dumbbell" { #expect(prop.joint != nil) }
+        }
+    }
+
+    @Test("Bones keep their length through the whole movement", arguments: ids)
+    func rigid(id: String) throws {
+        let animation = try #require(ExerciseAnimation.load(id))
+        for bone in animation.bones {
+            let lengths = try animation.samples.map {
+                simd_length(try joint(bone[0], in: $0, of: animation) - (try joint(bone[1], in: $0, of: animation)))
+            }
+            let shortest = try #require(lengths.min()), longest = try #require(lengths.max())
+            #expect((longest - shortest) / longest < 0.015, "\(id): \(bone[0])-\(bone[1]) changes length")
+        }
+    }
+
+    @Test("Nothing goes through the floor", arguments: ids)
+    func aboveTheFloor(id: String) throws {
+        let animation = try #require(ExerciseAnimation.load(id))
+        for sample in animation.samples {
+            #expect(stride(from: 1, to: sample.count, by: 3).allSatisfy { sample[$0] >= -5 }, "\(id) dips below the floor")
+        }
+    }
+
+    @Test("It is a few kilobytes, and has cues, a loop and a sensible view", arguments: ids)
+    func isTinyAndComplete(id: String) throws {
+        let url = try #require(Bundle.main.url(forResource: id, withExtension: "json"))
+        let size = try #require(try FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int)
+        #expect(size < 16_000, "\(id) is \(size) bytes")
+
+        let animation = try #require(ExerciseAnimation.load(id))
+        #expect(!animation.cues.isEmpty && animation.cues.allSatisfy { !$0.isEmpty })
+        #expect(animation.timing.down > 0 && animation.timing.up > 0 && animation.timing.total < 15)
+        #expect((0...180).contains(animation.view ?? 35))
+        #expect((animation.extent ?? 2.0) > 0.5)
+    }
+
+    @Test("Every animation file is used by a move, so none is left behind")
+    func noOrphans() {
+        let files = Bundle.main.urls(forResourcesWithExtension: "json", subdirectory: nil) ?? []
+        let names = Set(files.map { $0.deletingPathExtension().lastPathComponent })
+        let unused = names.subtracting(Self.ids).subtracting(["single-leg-rdl"])
+        #expect(unused.isEmpty, "Not used by any move: \(unused.sorted())")
     }
 }

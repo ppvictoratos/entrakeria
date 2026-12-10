@@ -49,6 +49,13 @@ class UITestCase: XCTestCase {
                        "\(id) is still on screen", file: file, line: line)
     }
 
+    /// Drags a sheet down from its title, the way a person closes it.
+    func dismissSheet() {
+        let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12))
+        let to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98))
+        from.press(forDuration: 0.05, thenDragTo: to)
+    }
+
     func scrollToTop() {
         for _ in 0..<6 { app.swipeDown() }
     }
